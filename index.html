@@ -72,7 +72,10 @@ code{font-family:var(--mono);font-size:13px}
 #view3d{position:relative;aspect-ratio:16/8;max-width:100%;border-radius:6px;overflow:hidden;background:#C7D0D8;cursor:grab;touch-action:pan-y}
 #view3d canvas{width:100%;height:100%;border-radius:0}
 #view3d .hint{position:absolute;left:10px;bottom:8px;font:11px var(--mono);color:#3b4350;background:rgba(255,255,255,.6);padding:2px 7px;border-radius:99px;pointer-events:none}
-#view3d .cam{position:absolute;top:10px;right:10px;font:600 13px var(--body);padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.85);color:#1b2230;border:1px solid rgba(0,0,0,.15)}
+[hidden]{display:none!important}
+#view3d .camrow{position:absolute;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#view3d #minimap{position:absolute;top:10px;left:10px;width:min(36%,270px);height:auto;aspect-ratio:1/0.86;border-radius:8px;border:1px solid rgba(255,255,255,.18);box-shadow:0 4px 18px rgba(0,0,0,.25);pointer-events:none}
+#view3d .cam{font:600 13px var(--body);padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.85);color:#1b2230;border:1px solid rgba(0,0,0,.15)}
 #view3d .cam[aria-pressed="true"]{background:#0B6FC6;color:#fff}
 #view3d .fallback{position:absolute;inset:0;display:grid;place-items:center;color:#3b4350;font:13px var(--mono);padding:16px;text-align:center}
 #atlas{aspect-ratio:16/10.5;max-width:100%;background:#0A0C22}
@@ -98,7 +101,7 @@ code{font-family:var(--mono);font-size:13px}
 
   <section class="card">
     <h2>Halle <span class="tag" id="situation">4,19 m · kein Wind</span></h2>
-    <div id="view3d" aria-label="3D-Ansicht: Fruchtfliege auf einem Podest wirft einen Basketball, die Flugkurve wird gezeichnet"><div class="hint">ziehen zum Drehen · Doppelklick setzt zurück</div><button id="closeup" class="cam" aria-pressed="false">Fliege ansehen</button></div>
+    <div id="view3d" aria-label="3D-Ansicht: Fruchtfliege auf einem Podest wirft einen Basketball, die Flugkurve wird gezeichnet"><canvas id="minimap" aria-label="Mini-Karte des Fliegengehirns: zeigt, welche Region gerade arbeitet"></canvas><div class="hint">ziehen zum Drehen · Doppelklick setzt zurück</div><div class="camrow"><button id="mmbtn" class="cam" aria-pressed="true">Gehirn-Karte</button><button id="closeup" class="cam" aria-pressed="false">Fliege ansehen</button></div></div>
     <div class="msg" id="msg"><span class="pill">bereit</span><span>Drück auf „Training starten“.</span></div>
   </section>
 
@@ -315,8 +318,9 @@ function step(now){
     if(idx>=pts.length&&!A.done){A.done=true;A.tEnd=now;applyFeedback()}
     if(A.done&&now-A.tEnd>380/S.speed+120){S.anim=null;if(S.training)startAnimatedShot()}
   }
-  drawBrain(now);drawAtlas(now);renderView(now);
-  requestAnimationFrame(step);
+  try{drawBrain(now);drawAtlas(now,$('atlas'),AT,false);if(!$('minimap').hidden)drawAtlas(now,$('minimap'),ATM,true);renderView(now)}
+  catch(e){console.error(e)}
+  finally{requestAnimationFrame(step)}
 }
 function runTurbo(n){
   if(S.turbo)return;S.turbo=true;S.anim=null;let left=n;$('turbo').disabled=true;
@@ -532,7 +536,7 @@ function renderView(now){
   // Aktuelle Flugkurve + Ball
   if(A!==F.animRef){F.animRef=A;F.cur.geometry.dispose();
     if(A){const tb=tubeFrom(A.L.res.path,A.L.D,0.022);F.cur.geometry=tb.geo;F.curSegs=tb.segs;F.curMat.color.setHex(0xE2701C)}else F.cur.geometry=new T.BufferGeometry()}
-  if(A){const pts=A.L.res.path,i=Math.min(pts.length-1,Math.floor((now-A.t0)/1000*S.speed/0.012));
+  if(A){const pts=A.L.res.path,i=Math.max(0,Math.min(pts.length-1,Math.floor((now-A.t0)/1000*S.speed/0.012)));
     const p=pts[i];F.ball.position.set(p[0]-A.L.D,p[1],0);F.ball.rotation.z-=0.25;F.ball.visible=true;
     const frac=Math.min(1,(i+1)/pts.length);F.cur.geometry.setDrawRange(0,Math.floor(frac*F.curSegs)*6*6);F.cur.visible=true}
   else{F.ball.position.set(-D,P.releaseY,0);F.ball.visible=true;F.cur.visible=false}
@@ -591,11 +595,30 @@ function buildAtlas(W,H){
 }
 function polyAt(pts,f){let tot=0;const L=[];for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(d);tot+=d}
   let want=f*tot;for(let i=0;i<L.length;i++){if(want<=L[i]){const u=want/L[i];return[pts[i][0]+(pts[i+1][0]-pts[i][0])*u,pts[i][1]+(pts[i+1][1]-pts[i][1])*u]}want-=L[i]}return pts[pts.length-1]}
-function drawAtlas(now){
-  const [ctx,W,H]=fit($('atlas'));
+// Mini-Map: Phasenleiste + Text unter dem Gehirn
+const ATM={W:0,H:0,off:null};
+function drawMiniCaption(ctx,W,H,now){
+  const ss=S.shotT?now-S.shotT:1e9,sr=S.resT?now-S.resT:1e9;
+  const stages=[['Sehen',ATC.optic],['Kelch',ATC.calyx],['Loben',ATC.lobe],['Beine',ATC.dn],['Dopamin',S.dopa>=0?ATC.dan:'#FF4F6A']];
+  let cur=-1,txt='Ruhe · wartet auf den nächsten Wurf';
+  if(ss<sr||sr>900){
+    if(ss<300){cur=0;txt=S.wind!==0?'Augen + Antennen: Distanz und Wind':'Augen: Distanz zum Korb'}
+    else if(ss<600){cur=1;txt='Kenyon-Zellen: Muster für diese Lage'}
+    else if(ss<850){cur=2;txt='Pilzkörper-Loben: Winkel + Kraft wählen'}
+    else if(ss<1250){cur=3;txt='Absteigende Neurone: Wurf an die Beine'}
+  }else{cur=4;txt=(S.dopa>=0?'Belohnung: Synapsen stärker +':'Strafe: Synapsen schwächer −')+fmt(Math.abs(S.dopa))}
+  const top=0.656*W+4,fs=Math.max(9,Math.round(W*0.042)),cw=W/stages.length;
+  ctx.font=`600 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;ctx.textAlign='center';
+  stages.forEach(([n,c],i)=>{const on=i===cur;ctx.globalAlpha=on?1:0.35;ctx.fillStyle=c;
+    ctx.beginPath();ctx.arc(i*cw+cw/2,top+5,on?4:3,0,7);ctx.fill();ctx.fillText(n,i*cw+cw/2,top+8+fs)});
+  ctx.globalAlpha=1;ctx.font=`500 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;
+  ctx.fillStyle=cur>=0?stages[cur][1]:'rgba(170,175,210,0.85)';ctx.fillText(txt,W/2,top+14+fs*2.2,W-8);
+}
+function drawAtlas(now,cv,AT,mini){
+  const [ctx,W,H]=fit(cv);if(W<10)return;
   if(AT.W!==W||AT.H!==H||!AT.off){AT.W=W;AT.H=H;const d=window.devicePixelRatio||1;AT.off=buildAtlas(Math.round(W*d),Math.round(H*d))}
   ctx.fillStyle='#0A0C22';ctx.fillRect(0,0,W,H);
-  const oy=(H-0.656*W)/2;ctx.save();ctx.translate(0,oy);
+  const oy=mini?0:(H-0.656*W)/2;ctx.save();ctx.translate(0,oy);
   ctx.drawImage(AT.off,0,0,W,H);
   const X=v=>v*W,mirror=p=>[1-p[0],p[1]];
   const fs=Math.max(10,W*0.018);ctx.font=`500 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;
@@ -632,6 +655,7 @@ function drawAtlas(now){
   pulse(AG.pKC,250,350,ATC.calyx);pulse(AG.pOut,600,420,ATC.dn);
   const dp=(sinceRes)/450;if(dp>=0&&dp<=1){const col=S.dopa>=0?ATC.dan:'#FF4F6A';for(const pts of[AG.pPAM,AG.pPPL]){const p=polyAt(pts,dp);ctx.globalAlpha=1;ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=W*0.03;ctx.beginPath();ctx.arc(X(p[0]),X(p[1]),X(0.009),0,7);ctx.fill()}}
   ctx.restore();
+  if(mini){ctx.restore();drawMiniCaption(ctx,W,H,now);return}
   // Beschriftung
   const lab=(t,x,y,col,al)=>{ctx.textAlign=al||'left';ctx.fillStyle=col;ctx.fillText(t,X(x),X(y))};
   const hi='rgba(235,238,255,0.92)',lo='rgba(160,165,205,0.75)';
@@ -656,6 +680,7 @@ $('eta').oninput=e=>{B.eta=+e.target.value;$('etaV').textContent=fmt(B.eta)};
 $('cur').oninput=e=>{B.beta=+e.target.value;$('curV').textContent=B.beta<=4?'hoch':B.beta<=9?'mittel':'niedrig'};
 $('spd').oninput=e=>{S.speed=+e.target.value;$('spdV').textContent=fmt(S.speed,1)+'×'};
 $('exam').onchange=e=>{S.exam=e.target.checked};
+$('mmbtn').onclick=()=>{const on=$('mmbtn').getAttribute('aria-pressed')!=='true';$('mmbtn').setAttribute('aria-pressed',on);$('minimap').hidden=!on};
 
 readTokens();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTokens();drawCurve()})}catch(e){}
