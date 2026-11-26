@@ -86,6 +86,34 @@ code{font-family:var(--mono);font-size:13px}
 .legend span{color:var(--muted)}
 .legend .off{opacity:.55}
 .legend .off i{background:#555a78}
+
+/* Bühne: die Fliege steht im Mittelpunkt, Steuerung und Punktestand liegen als HUD darauf */
+.hero{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#C7D0D8}
+.hero #view3d{aspect-ratio:16/9;max-height:80vh;width:100%;border-radius:0}
+.caption{margin:-10px 0 0;font:12px var(--mono);color:var(--muted)}
+.hud{position:absolute;left:0;right:0;bottom:0;padding:56px 16px 14px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;background:linear-gradient(to bottom,rgba(8,12,24,0),rgba(8,12,24,.68));pointer-events:none;color:#fff}
+.hud button{pointer-events:auto}
+.hud-left{display:flex;flex-direction:column;gap:10px;min-width:0}
+.hud .msg{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+.hud .pill{border-color:rgba(255,255,255,.4);text-shadow:none}
+.hud button:not(.primary):not([aria-pressed="true"]){background:rgba(255,255,255,.9);color:#1b2230;border-color:transparent}
+.score{display:flex;gap:20px;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.score div{display:flex;flex-direction:column;align-items:flex-end}
+.score b{font-family:var(--mono);font-weight:500;font-size:clamp(22px,3.2vw,36px);font-variant-numeric:tabular-nums;line-height:1.05}
+.score span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+#view3d .seg{display:flex;border-radius:99px;overflow:hidden;border:1px solid rgba(0,0,0,.15)}
+#view3d .seg .cam{border-radius:0;border:0}
+@media (max-width:720px){
+  .hero{overflow:visible;border:0;border-radius:0;background:none}
+  .hero #view3d{aspect-ratio:4/5;max-height:72vh;border-radius:10px;border:1px solid var(--line)}
+  .hud{position:static;background:none;color:var(--ink);padding:12px 0 0}
+  .hud .msg{color:var(--ink);text-shadow:none}
+  .hud .pill{border-color:var(--line)}
+  .hud button:not(.primary):not([aria-pressed="true"]){background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+  .score{text-shadow:none}
+  #view3d #minimap{width:52%;top:54px}
+  .caption{margin-top:-6px}
+}
 </style>
 </head>
 <body>
@@ -95,24 +123,40 @@ code{font-family:var(--mono);font-size:13px}
     <div>
       <div class="tag">Drosophila · Pilzkörper · Dopamin-Lernen</div>
       <h1>Fliegenhirn <em>Freiwurf</em></h1>
-      <p class="sub">Eine Fruchtfliege im Thunder-Trikot mit der Nummer 2. Ein simulierter Pilzkörper (das Lernzentrum der Fruchtfliege) steuert ihre Würfe. Nach jedem Wurf schütten Dopamin-Neuronen Belohnung oder Strafe aus, und die Synapsen passen sich an. Kein Backprop, nur Fliegenbiologie.</p>
+      <p class="sub">Eine Fruchtfliege im Thunder-Trikot lernt Freiwürfe. Ihr simulierter Pilzkörper wählt Winkel und Kraft, Dopamin-Neuronen belohnen Treffer und bestrafen Fehlwürfe. Kein Backprop, nur Fliegenbiologie.</p>
     </div>
   </header>
 
-  <section class="card">
-    <h2>Halle <span class="tag" id="situation">4,19 m · kein Wind</span></h2>
-    <div id="view3d" aria-label="3D-Ansicht: Fruchtfliege auf einem Podest wirft einen Basketball, die Flugkurve wird gezeichnet"><canvas id="minimap" aria-label="Mini-Karte des Fliegengehirns: zeigt, welche Region gerade arbeitet"></canvas><div class="hint">ziehen zum Drehen · Doppelklick setzt zurück</div><div class="camrow"><button id="mmbtn" class="cam" aria-pressed="true">Gehirn-Karte</button><button id="closeup" class="cam" aria-pressed="false">Fliege ansehen</button></div></div>
-    <div class="msg" id="msg"><span class="pill">bereit</span><span>Drück auf „Training starten“.</span></div>
+  <section class="hero" aria-label="Die Fliege beim Werfen">
+    <div id="view3d" aria-label="3D-Ansicht: Fruchtfliege auf einem Podest wirft einen Basketball, die Flugkurve wird gezeichnet">
+      <canvas id="minimap" aria-label="Mini-Karte des Fliegengehirns: zeigt, welche Region gerade arbeitet"></canvas>
+      <div class="camrow">
+        <div class="seg" role="group" aria-label="Kamera">
+          <button class="cam" data-cam="fly" aria-pressed="true">Fliege</button><button class="cam" data-cam="side" aria-pressed="false">Seite</button><button class="cam" data-cam="close" aria-pressed="false">Nah</button>
+        </div>
+        <button id="mmbtn" class="cam" aria-pressed="true">Gehirn</button>
+      </div>
+    </div>
+    <div class="hud">
+      <div class="hud-left">
+        <div class="msg" id="msg"><span class="pill">bereit</span><span>Drück auf „Training starten“.</span></div>
+        <div class="btns">
+          <button class="primary" id="train" aria-pressed="false">Training starten</button>
+          <button id="one">Ein Wurf</button>
+          <button id="turbo">Turbo: 200 Würfe</button>
+        </div>
+      </div>
+      <div class="score">
+        <div><b id="hRate">–</b><span>Quote</span></div>
+        <div><b id="hMade">0</b><span>Treffer</span></div>
+        <div><b id="hShots">0</b><span>Würfe</span></div>
+      </div>
+    </div>
   </section>
+  <p class="caption"><span id="situation">4,19 m · kein Wind</span> · Ziehen dreht die Kamera, Doppelklick setzt sie zurück.</p>
 
   <section class="card">
     <div class="controls">
-      <div class="btns">
-        <button class="primary" id="train" aria-pressed="false">Training starten</button>
-        <button id="one">Ein Wurf</button>
-        <button id="turbo">Turbo: 200 Würfe</button>
-        <button id="reset">Gehirn zurücksetzen</button>
-      </div>
       <label>Aufgabe
         <select id="mode">
           <option value="free">Freiwurf (4,19 m)</option>
@@ -125,6 +169,7 @@ code{font-family:var(--mono);font-size:13px}
       <label>Neugier (Exploration) <span class="v" id="curV">mittel</span><input type="range" id="cur" min="2" max="16" step="1" value="6"></label>
       <label>Tempo <span class="v" id="spdV">1,5×</span><input type="range" id="spd" min="0.5" max="5" step="0.5" value="1.5"></label>
       <label class="check"><input type="checkbox" id="exam"> Prüfung: bester Wurf, ohne Lernen</label>
+      <div class="btns"><button id="reset">Gehirn zurücksetzen</button></div>
     </div>
   </section>
 
@@ -301,6 +346,7 @@ function applyFeedback(){
 function updateStats(){
   $('sShots').textContent=S.shots;$('sMade').textContent=S.made;$('sSwish').textContent=S.swish;$('sBank').textContent=S.bank;
   $('sRate').textContent=S.hist.length?Math.round(100*S.hist.reduce((a,b)=>a+b,0)/S.hist.length)+' %':'–';
+  $('hRate').textContent=$('sRate').textContent;$('hMade').textContent=S.made;$('hShots').textContent=S.shots;
   if(S.shots)$('sBest').textContent=`${angleOf(B,argmax(B.pA))}° / ${fmt(speedOf(B,argmax(B.pS)),1)}`;
   drawCurve();
 }
@@ -413,6 +459,7 @@ function makeJersey(T){
 // Weltkoordinaten in Metern: Ringmitte bei x=0, Werfer bei x=-D, Wurf entlang +x, z = seitlich
 const V3={ok:false,yaw:-0.28,pitch:0.12,drag:null,trailKey:'',animRef:null,cx:-FREE_D/2,R:0};
 const FLY_S=0.45,PED_H=1.2,PED_X=-0.75;
+const CAMS={fly:[-1.0,0.2],side:[-0.28,0.12],close:[-0.75,0.28]};
 function initView(){
   const host=$('view3d');
   if(!window.THREE){host.insertAdjacentHTML('beforeend','<div class="fallback">Die 3D-Ansicht konnte nicht geladen werden.</div>');return}
@@ -493,11 +540,12 @@ function initView(){
   const cur=new T.Mesh(new T.BufferGeometry(),curMat);cur.castShadow=true;scene.add(cur);
   const winds=[-1,0,1].map(z=>{const a=new T.ArrowHelper(new T.Vector3(1,0,0),new T.Vector3(0,4.8,z*0.8),1,0x2EA6B8,0.3,0.18);a.visible=false;scene.add(a);return a});
   Object.assign(V3,{ok:true,T,r,scene,cam,shooter,fly,head,abd,wings,legs,base,hold,push,ball,rimM,trailGroup,cur,curMat,winds,host,w:0,h:0,R:4.8+FREE_D*1.45});
-  const cb=$('closeup');cb.addEventListener('pointerdown',e=>e.stopPropagation());cb.addEventListener('click',()=>{V3.close=!V3.close;cb.setAttribute('aria-pressed',V3.close);cb.textContent=V3.close?'Ganze Halle':'Fliege ansehen';V3.yaw=V3.close?-0.75:-0.28;V3.pitch=V3.close?0.28:0.12});
+  V3.mode='fly';[V3.yaw,V3.pitch]=CAMS.fly;
+  document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{V3.mode=b.dataset.cam;[V3.yaw,V3.pitch]=CAMS[V3.mode];document.querySelectorAll('[data-cam]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
   host.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;V3.drag={x:e.clientX,y:e.clientY,yaw:V3.yaw,pitch:V3.pitch};host.setPointerCapture(e.pointerId);host.style.cursor='grabbing'});
   host.addEventListener('pointermove',e=>{if(!V3.drag)return;V3.yaw=V3.drag.yaw-(e.clientX-V3.drag.x)*0.008;V3.pitch=Math.max(0.03,Math.min(1.25,V3.drag.pitch+(e.clientY-V3.drag.y)*0.006))});
   const end=()=>{V3.drag=null;host.style.cursor='grab'};host.addEventListener('pointerup',end);host.addEventListener('pointercancel',end);
-  host.addEventListener('dblclick',()=>{V3.yaw=-0.28;V3.pitch=0.12});
+  host.addEventListener('dblclick',()=>{[V3.yaw,V3.pitch]=CAMS[V3.mode||'fly']});
 }
 function tubeFrom(path,D,rad){
   const T=V3.T,pts=[];for(let i=0;i<path.length;i+=2)pts.push(new T.Vector3(path[i][0]-D,path[i][1],0));
@@ -513,7 +561,10 @@ function renderView(now){
   if(w!==F.w||h!==F.h){F.w=w;F.h=h;F.r.setSize(w,h,false);F.cam.aspect=w/h;F.cam.updateProjectionMatrix()}
   const t=now/1000,A=S.anim,D=A?A.L.D:S.D;
   // Kamera folgt sanft der Distanz
-  const tcx=F.close?-D+PED_X+0.05:-D/2-0.2,tR=F.close?2.3*(F.cam.aspect<1.4?1.4:1):(4.8+D*1.45)*(F.cam.aspect<1.4?1.45:1),tY=F.close?1.55:2.6;
+  const narrow=F.cam.aspect<1.2,mode=F.mode||'fly';let tcx,tR,tY;
+  if(mode==='fly'){tcx=-D+PED_X+0.7;tY=2.05;tR=narrow?5.6:4.5}
+  else if(mode==='close'){tcx=-D+PED_X+0.05;tY=1.55;tR=narrow?3.2:2.3}
+  else{tcx=-D/2-0.2;tY=2.6;tR=(4.8+D*1.45)*(narrow?1.55:1)}
   F.cx+=(tcx-F.cx)*0.08;F.R+=(tR-F.R)*0.08;F.ly=(F.ly??tY)+(tY-(F.ly??tY))*0.08;
   F.cam.position.set(F.cx+F.R*Math.sin(F.yaw)*Math.cos(F.pitch),F.ly-0.1+F.R*Math.sin(F.pitch),F.R*Math.cos(F.yaw)*Math.cos(F.pitch));
   F.cam.lookAt(F.cx,F.ly,0);
