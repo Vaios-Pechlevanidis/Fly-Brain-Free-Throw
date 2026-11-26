@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Eine 3D-Fruchtfliege lernt Basketball-Freiwürfe mit einem Modell ihres Pilzkörpers und Dopamin-Lernen.">
+<title>Fliegenhirn Freiwurf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Oswald:wght@700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Labortisch – oben die 3D-Halle mit Flugkurve, darunter Steuerpult, Gehirnkarte + Netzwerk, Lernkurve */
+:root{
+  --bg:#EEF0F5; --panel:#FFFFFF; --ink:#151829; --muted:#5D6278; --line:#D5D8E3;
+  --ball:#E2701C; --kc:#1B8C8C; --reward:#E2A01C; --punish:#C8364B; --court:#E9D6B8; --courtline:#C7A982;
+  --display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body:"IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1118; --panel:#181B25; --ink:#E7E9F2; --muted:#9499AE; --line:#2A2E3C;
+  --ball:#F0832F; --kc:#3DC2C2; --reward:#F2B43A; --punish:#E5576B; --court:#3A3024; --courtline:#6B573F; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1118; --panel:#181B25; --ink:#E7E9F2; --muted:#9499AE; --line:#2A2E3C;
+  --ball:#F0832F; --kc:#3DC2C2; --reward:#F2B43A; --punish:#E5576B; --court:#3A3024; --courtline:#6B573F; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(28px,5vw,46px);line-height:1;margin:0;letter-spacing:-0.02em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--ball)}
+.sub{color:var(--muted);max-width:60ch;margin:6px 0 0}
+.tag{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.stage{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+@media (max-width:860px){.stage{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.card h2{font-family:var(--display);font-weight:500;font-size:17px;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+canvas{display:block;width:100%;border-radius:6px}
+@media (max-width:700px){#view3d{aspect-ratio:4/3.4}}
+#brain{aspect-ratio:10/12.2;max-width:100%}
+.msg{font-family:var(--mono);font-size:13px;min-height:1.5em;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pill{padding:2px 9px;border-radius:99px;font-weight:500;border:1px solid var(--line)}
+.pill.hit{background:var(--reward);color:#1d1404;border-color:transparent}
+.pill.miss{background:var(--punish);color:#fff;border-color:transparent}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:end}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 14px var(--body);padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--ball);color:#fff;border-color:transparent}
+button.primary:hover{filter:brightness(1.07)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--kc);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+label span.v{font-family:var(--mono);color:var(--ink)}
+select{font:14px var(--body);padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ball)}
+.check{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stat{display:flex;flex-direction:column}
+.stat b{font-family:var(--mono);font-weight:500;font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+#curve{height:150px}
+.explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.explain h3{font-family:var(--display);font-weight:500;font-size:16px;margin:0 0 4px}
+.explain p{margin:0;color:var(--muted);font-size:14px}
+.explain .k{color:var(--kc);font-weight:600}.explain .d{color:var(--reward);font-weight:600}
+.next p,.next li{color:var(--muted);font-size:14px;max-width:75ch}
+.next ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.next a{color:var(--kc)}
+code{font-family:var(--mono);font-size:13px}
+.stage.b{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+#view3d{position:relative;aspect-ratio:16/8;max-width:100%;border-radius:6px;overflow:hidden;background:#C7D0D8;cursor:grab;touch-action:pan-y}
+#view3d canvas{width:100%;height:100%;border-radius:0}
+#view3d .hint{position:absolute;left:10px;bottom:8px;font:11px var(--mono);color:#3b4350;background:rgba(255,255,255,.6);padding:2px 7px;border-radius:99px;pointer-events:none}
+#view3d .cam{position:absolute;top:10px;right:10px;font:600 13px var(--body);padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.85);color:#1b2230;border:1px solid rgba(0,0,0,.15)}
+#view3d .cam[aria-pressed="true"]{background:#0B6FC6;color:#fff}
+#view3d .fallback{position:absolute;inset:0;display:grid;place-items:center;color:#3b4350;font:13px var(--mono);padding:16px;text-align:center}
+#atlas{aspect-ratio:16/10.5;max-width:100%;background:#0A0C22}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 14px;font-size:13px}
+.legend div{display:flex;gap:8px;align-items:baseline;min-width:0}
+.legend i{flex:none;width:10px;height:10px;border-radius:3px;transform:translateY(1px)}
+.legend b{font-weight:600}
+.legend span{color:var(--muted)}
+.legend .off{opacity:.55}
+.legend .off i{background:#555a78}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="tag">Drosophila · Pilzkörper · Dopamin-Lernen</div>
+      <h1>Fliegenhirn <em>Freiwurf</em></h1>
+      <p class="sub">Eine Fruchtfliege im Thunder-Trikot mit der Nummer 2. Ein simulierter Pilzkörper (das Lernzentrum der Fruchtfliege) steuert ihre Würfe. Nach jedem Wurf schütten Dopamin-Neuronen Belohnung oder Strafe aus, und die Synapsen passen sich an. Kein Backprop, nur Fliegenbiologie.</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>Halle <span class="tag" id="situation">4,19 m · kein Wind</span></h2>
+    <div id="view3d" aria-label="3D-Ansicht: Fruchtfliege auf einem Podest wirft einen Basketball, die Flugkurve wird gezeichnet"><div class="hint">ziehen zum Drehen · Doppelklick setzt zurück</div><button id="closeup" class="cam" aria-pressed="false">Fliege ansehen</button></div>
+    <div class="msg" id="msg"><span class="pill">bereit</span><span>Drück auf „Training starten“.</span></div>
+  </section>
+
+  <section class="card">
+    <div class="controls">
+      <div class="btns">
+        <button class="primary" id="train" aria-pressed="false">Training starten</button>
+        <button id="one">Ein Wurf</button>
+        <button id="turbo">Turbo: 200 Würfe</button>
+        <button id="reset">Gehirn zurücksetzen</button>
+      </div>
+      <label>Aufgabe
+        <select id="mode">
+          <option value="free">Freiwurf (4,19 m)</option>
+          <option value="wind">Freiwurf mit Wind</option>
+          <option value="dist">Verschiedene Distanzen</option>
+          <option value="chaos">Chaos: Distanz + Wind</option>
+        </select>
+      </label>
+      <label>Dopamin-Stärke (Lernrate) <span class="v" id="etaV">0,60</span><input type="range" id="eta" min="0.05" max="1.5" step="0.05" value="0.6"></label>
+      <label>Neugier (Exploration) <span class="v" id="curV">mittel</span><input type="range" id="cur" min="2" max="16" step="1" value="6"></label>
+      <label>Tempo <span class="v" id="spdV">1,5×</span><input type="range" id="spd" min="0.5" max="5" step="0.5" value="1.5"></label>
+      <label class="check"><input type="checkbox" id="exam"> Prüfung: bester Wurf, ohne Lernen</label>
+    </div>
+  </section>
+
+  <section class="stage b">
+    <div class="card">
+      <h2>Gehirnkarte <span class="tag">Frontansicht · welche Teile arbeiten</span></h2>
+      <canvas id="atlas" aria-label="Fliegengehirn von vorn, die vom Modell genutzten Regionen leuchten"></canvas>
+      <div class="legend">
+        <div><i style="background:#3FD0E0"></i><p style="margin:0"><b>Optische Loben</b> <span>sehen die Distanz zum Korb</span></p></div>
+        <div><i style="background:#5B8CFF"></i><p style="margin:0"><b>Antennen / AMMC</b> <span>spüren den Wind</span></p></div>
+        <div><i style="background:#FF4FD8"></i><p style="margin:0"><b>Pilzkörper-Kelch</b> <span>Kenyon-Zellen bekommen den Input</span></p></div>
+        <div><i style="background:#B57BFF"></i><p style="margin:0"><b>Pilzkörper-Loben</b> <span>hier sitzen die Lernsynapsen zu den MBONs</span></p></div>
+        <div><i style="background:#FFC23D"></i><p style="margin:0"><b>Dopamin PAM / PPL1</b> <span>Belohnung und Strafe</span></p></div>
+        <div><i style="background:#FF8A3D"></i><p style="margin:0"><b>Absteigende Neurone</b> <span>Befehl an Bauchmark und Beine</span></p></div>
+        <div class="off"><i></i><p style="margin:0"><b>Nicht genutzt</b> <span>Zentralkomplex, Laterales Horn, Antennalloben, SEZ</span></p></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Netzwerk <span class="tag">2000 Kenyon-Zellen</span></h2>
+      <canvas id="brain" aria-label="Aktivität im Pilzkörper: Projektionsneuronen, Kenyon-Zellen, Ausgangsneuronen, Dopamin"></canvas>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Lernkurve <span class="tag">Trefferquote, gleitend über 50 Würfe</span></h2>
+    <div class="stats">
+      <div class="stat"><b id="sShots">0</b><span>Würfe</span></div>
+      <div class="stat"><b id="sMade">0</b><span>Treffer</span></div>
+      <div class="stat"><b id="sRate">–</b><span>Quote (50)</span></div>
+      <div class="stat"><b id="sSwish">0</b><span>Swish</span></div>
+      <div class="stat"><b id="sBank">0</b><span>übers Brett</span></div>
+      <div class="stat"><b id="sBest">–</b><span>Lieblingswurf</span></div>
+    </div>
+    <canvas id="curve" aria-label="Trefferquote über die Zeit"></canvas>
+  </section>
+
+  <section class="explain">
+    <div><h3>1 · Sinne</h3><p>52 Projektionsneuronen melden Distanz (über die Augen) und Wind (über die Antennen), jedes mit seinem Lieblingswert. Bei der echten Fliege kommen so vor allem Gerüche im Pilzkörper an, einige Kenyon-Zellen bekommen aber auch Bilder von den Augen.</p></div>
+    <div><h3>2 · Sparse Code</h3><p>Jede der 2000 <span class="k">Kenyon-Zellen</span> hört zufällig auf 7 Eingänge. Ein Hemmneuron (APL) lässt nur die stärksten 5 % feuern. Jede Situation bekommt so ein eigenes Muster.</p></div>
+    <div><h3>3 · Handlung</h3><p>Ausgangsneuronen (MBONs) stimmen über Abwurfwinkel und Kraft ab. Die Fliege wählt zufällig, gewichtet nach Stimmen. Die Neugier regelt, wie oft sie Neues probiert.</p></div>
+    <div><h3>4 · Dopamin</h3><p><span class="d">Dopamin-Neuronen</span> vergleichen Ergebnis mit Erwartung. Besser als gedacht stärkt die Synapsen der aktiven Kenyon-Zellen zur gewählten Aktion, schlechter schwächt sie. Das ist die Drei-Faktor-Regel.</p></div>
+  </section>
+
+  <section class="card next">
+    <h2>Nächster Level: das echte Connectome</h2>
+    <p>Die Videos, die du gesehen hast, nutzen meist das vollständige Schaltplan-Modell der Fliege: rund 140.000 Neuronen und 50 Millionen Synapsen, kartiert vom FlyWire-Projekt. Dort sind die Synapsen fest vorgegeben. Man „trainiert“ das Gehirn also nicht direkt, sondern lernt, welche Sinnesneuronen man reizen und welche absteigenden Neuronen man auslesen muss. Bausteine dafür:</p>
+    <ul>
+      <li><a href="https://flywire.ai" target="_blank" rel="noopener">FlyWire</a>: der Schaltplan des ganzen Fliegenhirns.</li>
+      <li><a href="https://github.com/philshiu/Drosophila_brain_model" target="_blank" rel="noopener">Drosophila_brain_model</a> (Shiu et al., Nature 2024): das ganze Connectome als Spiking-Netz in Python/Brian2.</li>
+      <li><a href="https://github.com/NeLy-EPFL/flygym" target="_blank" rel="noopener">FlyGym / NeuroMechFly</a>: ein physikalischer Fliegenkörper in MuJoCo, den ein Gehirnmodell steuern kann.</li>
+    </ul>
+    <p>Die Idee für ein Upgrade: Die Kenyon-Zellen hier durch die echten Pilzkörper-Neuronen aus FlyWire ersetzen und nur die Synapsen zu den Ausgangsneuronen lernen lassen. Genau dort lernt auch die echte Fliege.</p>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ================= Modell =================
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const P={g:9.81,rimY:3.05,rimR:0.2286,ballR:0.12,releaseY:2.1,boardGap:0.15,boardTop:4.12,boardBot:2.95};
+const FREE_D=4.19;
+
+function simulateShot(D,wind,angDeg,v,keepPath){
+  const dt=0.004;let x=0,y=P.releaseY;const a=angDeg*Math.PI/180;let vx=v*Math.cos(a),vy=v*Math.sin(a);
+  const path=keepPath?[[x,y]]:null;const rims=[D-P.rimR,D+P.rimR];const board=D+P.rimR+P.boardGap;
+  let touched=false,bank=false,made=false,err=99,prevY=y,xCross=null,madeIdx=-1;
+  for(let i=0;i<1500;i++){
+    vx+=wind*dt;vy-=P.g*dt;x+=vx*dt;y+=vy*dt;
+    if(x+P.ballR>board&&x<board+0.3&&y>P.boardBot&&y<P.boardTop&&vx>0){x=board-P.ballR;vx=-0.8*vx;bank=true;touched=true}
+    for(const rx of rims){const dx=x-rx,dy=y-P.rimY,d=Math.hypot(dx,dy),min=P.ballR+0.01;
+      if(d<min&&d>1e-6){const nx=dx/d,ny=dy/d,vn=vx*nx+vy*ny;if(vn<0){vx-=1.7*vn*nx;vy-=1.7*vn*ny;vx*=0.9;vy*=0.9}x=rx+nx*min;y=P.rimY+ny*min;touched=true}}
+    if(vy<0){const e=Math.hypot(x-D,y-P.rimY);if(e<err)err=e}
+    if(prevY>=P.rimY&&y<P.rimY&&vy<0){if(xCross===null)xCross=x;if(Math.abs(x-D)<P.rimR-0.02&&!made){made=true;madeIdx=path?path.length:0}}
+    prevY=y;
+    if(path&&i%3===0)path.push([x,y]);
+    if(made&&y<P.rimY-0.7)break;
+    if(y<0||x>D+3||x<-2)break;
+  }
+  if(err===99)err=3;
+  let dir='';if(!made){if(xCross===null)dir='zu flach / zu kurz';else if(xCross<D)dir='zu kurz';else dir='zu weit';}
+  return{made,swish:made&&!touched,bank:made&&bank,rim:made&&touched&&!bank,err,path,dir};
+}
+
+function makeBrain(seed){
+  const rng=mulberry32(seed);
+  const B={NPN:52,NKC:2000,CLAWS:7,K:100,NA:21,NS:51,angMin:30,angStep:2,spMin:5.5,spStep:0.1,eta:0.6,etaV:0.5,beta:6,kernel:1.6,rng};
+  B.claws=new Int16Array(B.NKC*B.CLAWS);B.clawW=new Float32Array(B.NKC*B.CLAWS);
+  for(let i=0;i<B.NKC*B.CLAWS;i++){B.claws[i]=Math.floor(rng()*B.NPN);B.clawW[i]=0.5+rng()}
+  B.wA=new Float32Array(B.NKC*B.NA);B.wS=new Float32Array(B.NKC*B.NS);B.wV=new Float32Array(B.NKC);
+  B.pn=new Float32Array(B.NPN);B.kcAct=new Uint8Array(B.NKC);B.active=[];
+  B.mA=new Float32Array(B.NA);B.mS=new Float32Array(B.NS);B.pA=new Float32Array(B.NA);B.pS=new Float32Array(B.NS);
+  B.drive=new Float32Array(B.NKC);B.idx=Array.from({length:B.NKC},(_,i)=>i);
+  return B;
+}
+const angleOf=(B,j)=>B.angMin+j*B.angStep, speedOf=(B,j)=>B.spMin+j*B.spStep;
+function encode(B,D,wind){
+  const pn=B.pn;
+  for(let i=0;i<28;i++){const c=2.5+i*(5.5/27);pn[i]=Math.exp(-Math.pow((D-c)/0.35,2))}
+  for(let i=0;i<16;i++){const c=-2+i*(4/15);pn[28+i]=Math.exp(-Math.pow((wind-c)/0.35,2))}
+  for(let i=44;i<52;i++)pn[i]=0.6;
+}
+function kcLayer(B){
+  const dr=B.drive;
+  for(let k=0;k<B.NKC;k++){let s=0;for(let c=0;c<B.CLAWS;c++){const i=k*B.CLAWS+c;s+=B.pn[B.claws[i]]*B.clawW[i]}dr[k]=s+1e-4*B.rng()}
+  B.idx.sort((a,b)=>dr[b]-dr[a]);B.kcAct.fill(0);B.active=B.idx.slice(0,B.K);for(const k of B.active)B.kcAct[k]=1;
+}
+function softmax(src,out,beta){let m=-1e9;for(const v of src)m=Math.max(m,v);let s=0;for(let i=0;i<src.length;i++){out[i]=Math.exp(beta*(src[i]-m));s+=out[i]}for(let i=0;i<src.length;i++)out[i]/=s}
+function sample(p,rng){let r=rng(),c=0;for(let i=0;i<p.length;i++){c+=p[i];if(r<c)return i}return p.length-1}
+function argmax(a){let b=0;for(let i=1;i<a.length;i++)if(a[i]>a[b])b=i;return b}
+function decide(B,D,wind,greedy){
+  encode(B,D,wind);kcLayer(B);B.mA.fill(0);B.mS.fill(0);let V=0;
+  for(const k of B.active){for(let j=0;j<B.NA;j++)B.mA[j]+=B.wA[k*B.NA+j];for(let j=0;j<B.NS;j++)B.mS[j]+=B.wS[k*B.NS+j];V+=B.wV[k]}
+  const n=B.K;for(let j=0;j<B.NA;j++)B.mA[j]/=n;for(let j=0;j<B.NS;j++)B.mS[j]/=n;V/=n;
+  softmax(B.mA,B.pA,B.beta);softmax(B.mS,B.pS,B.beta);
+  const ia=greedy?argmax(B.pA):sample(B.pA,B.rng),is=greedy?argmax(B.pS):sample(B.pS,B.rng);
+  return{ia,is,ang:angleOf(B,ia)+gauss(B.rng)*0.35,sp:speedOf(B,is)+gauss(B.rng)*0.025,V};
+}
+function rewardOf(r){if(r.swish)return 1;if(r.made)return 0.85;return Math.max(0,0.55*Math.exp(-Math.pow(r.err/0.7,2)))-0.1}
+function learn(B,dec,r){
+  const delta=r-dec.V;
+  const kA=new Float32Array(B.NA),kS=new Float32Array(B.NS);
+  for(let j=0;j<B.NA;j++)kA[j]=Math.exp(-Math.pow((j-dec.ia)/B.kernel,2))-B.pA[j];
+  for(let j=0;j<B.NS;j++)kS[j]=Math.exp(-Math.pow((j-dec.is)/B.kernel,2))-B.pS[j];
+  const e=B.eta*delta;
+  for(const k of B.active){
+    const oa=k*B.NA,os=k*B.NS;
+    for(let j=0;j<B.NA;j++)B.wA[oa+j]+=e*kA[j];
+    for(let j=0;j<B.NS;j++)B.wS[os+j]+=e*kS[j];
+    B.wV[k]+=B.etaV*delta;
+  }
+  return delta;
+}
+
+// ================= Zustand =================
+const $=id=>document.getElementById(id);
+let seed=Math.floor(Math.random()*1e6)+1;
+let B=makeBrain(seed);
+const env=mulberry32(seed*7+3);
+const S={shots:0,made:0,swish:0,bank:0,hist:[],curve:[],trails:[],anim:null,training:false,turbo:false,
+  last:null,dopa:0,dopaT:0,mode:'free',D:FREE_D,wind:0,speed:1.5,exam:false};
+
+function situation(){
+  const m=S.mode;let D=FREE_D,w=0;
+  if(m==='wind'||m==='chaos')w=Math.round((env()*2-1)*1.2*10)/10;
+  if(m==='dist'||m==='chaos')D=Math.round((2.6+env()*4.4)*100)/100;
+  return[D,w];
+}
+const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
+function showSituation(){$('situation').textContent=`${fmt(S.D)} m · ${S.wind===0?'kein Wind':'Wind '+(S.wind>0?'→ ':'← ')+fmt(Math.abs(S.wind),1)+' m/s²'}`}
+
+function fireShot(animate){
+  const [D,w]=situation();S.D=D;S.wind=w;
+  const dec=decide(B,D,w,S.exam);
+  const res=simulateShot(D,w,dec.ang,dec.sp,animate);
+  const r=rewardOf(res);
+  const delta=S.exam?0:learn(B,dec,r);
+  S.shots++;if(res.made)S.made++;if(res.swish)S.swish++;if(res.bank)S.bank++;
+  S.hist.push(res.made?1:0);if(S.hist.length>50)S.hist.shift();
+  if(S.shots>=10)S.curve.push(S.hist.reduce((a,b)=>a+b,0)/S.hist.length);
+  S.last={dec,res,r,delta,D,w};
+  return S.last;
+}
+function applyFeedback(){
+  const L=S.last;if(!L)return;
+  S.dopa=L.delta;S.dopaT=performance.now();S.resT=S.dopaT;S.resMade=L.res.made;
+  if(L.res.path){S.trails.push({path:L.res.path,made:L.res.made,D:L.D});if(S.trails.length>6)S.trails.shift()}
+  const kind=L.res.swish?'Swish!':L.res.bank?'Übers Brett!':L.res.made?'Ring, rein!':'Daneben';
+  const why=L.res.made?'':` (${L.res.dir})`;
+  const dop=S.exam?'Prüfung, kein Lernen':`Dopamin ${L.delta>=0?'+':'−'}${fmt(Math.abs(L.delta))}${L.res.made&&L.delta<0?' (Swish erwartet)':''}`;
+  $('msg').innerHTML=`<span class="pill ${L.res.made?'hit':'miss'}">${kind}</span><span>${fmt(L.dec.ang,1)}° · ${fmt(L.dec.sp)} m/s${why} · ${dop}</span>`;
+  updateStats();
+}
+function updateStats(){
+  $('sShots').textContent=S.shots;$('sMade').textContent=S.made;$('sSwish').textContent=S.swish;$('sBank').textContent=S.bank;
+  $('sRate').textContent=S.hist.length?Math.round(100*S.hist.reduce((a,b)=>a+b,0)/S.hist.length)+' %':'–';
+  if(S.shots)$('sBest').textContent=`${angleOf(B,argmax(B.pA))}° / ${fmt(speedOf(B,argmax(B.pS)),1)}`;
+  drawCurve();
+}
+
+// ================= Ablauf =================
+function startAnimatedShot(){
+  if(S.anim)return;
+  const L=fireShot(true);showSituation();S.shotT=performance.now();
+  S.anim={L,t0:performance.now(),done:false};
+}
+function step(now){
+  if(S.anim){
+    const A=S.anim,pts=A.L.res.path,dtPt=0.012;
+    const idx=Math.floor((now-A.t0)/1000*S.speed/dtPt);
+    if(idx>=pts.length&&!A.done){A.done=true;A.tEnd=now;applyFeedback()}
+    if(A.done&&now-A.tEnd>380/S.speed+120){S.anim=null;if(S.training)startAnimatedShot()}
+  }
+  drawBrain(now);drawAtlas(now);renderView(now);
+  requestAnimationFrame(step);
+}
+function runTurbo(n){
+  if(S.turbo)return;S.turbo=true;S.anim=null;let left=n;$('turbo').disabled=true;
+  const chunk=()=>{const k=Math.min(25,left);S.shotT=performance.now();for(let i=0;i<k;i++){fireShot(false)}left-=k;
+    S.last.res.path=simulateShot(S.last.D,S.last.w,S.last.dec.ang,S.last.dec.sp,true).path;
+    applyFeedback();showSituation();
+    if(left>0)setTimeout(chunk,0);else{S.turbo=false;$('turbo').disabled=false;if(S.training)startAnimatedShot()}};
+  chunk();
+}
+
+// ================= Zeichnen =================
+let C={};
+function readTokens(){const cs=getComputedStyle(document.documentElement);for(const k of['bg','panel','ink','muted','line','ball','kc','reward','punish','court','courtline'])C[k]=cs.getPropertyValue('--'+k).trim()}
+function fit(cv){const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return[ctx,r.width,r.height]}
+function alpha(hex,a){const h=hex.replace('#','');const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+
+function drawBrain(now){
+  const [ctx,W,H]=fit($('brain'));
+  ctx.fillStyle=C.panel;ctx.fillRect(0,0,W,H);
+  const mono=`11px "IBM Plex Mono", ui-monospace, monospace`;ctx.font=mono;ctx.textAlign='left';
+  const pad=6,lab=(t,y)=>{ctx.fillStyle=C.muted;ctx.fillText(t,pad,y)};
+  // PNs
+  let y=14;lab('Projektionsneuronen · Distanz | Wind | Kontext',y);y+=8;
+  const pw=(W-2*pad)/B.NPN;
+  for(let i=0;i<B.NPN;i++){const a=B.pn[i];ctx.fillStyle=i<28?alpha(C.ball,0.12+0.88*a):i<44?alpha(C.kc,0.12+0.88*a):alpha(C.muted,0.5);ctx.fillRect(pad+i*pw+0.5,y,Math.max(1,pw-1),14)}
+  y+=30;lab('Kenyon-Zellen · 2000 · nur ~5 % aktiv',y);y+=8;
+  const cols=50,rows=40,cw=(W-2*pad)/cols,ch=Math.min(cw,(H*0.3)/rows);
+  ctx.fillStyle=alpha(C.muted,0.12);ctx.fillRect(pad,y,cols*cw,rows*ch);
+  ctx.fillStyle=C.kc;for(const k of B.active){const c=k%cols,r=(k/cols)|0;ctx.fillRect(pad+c*cw+0.3,y+r*ch+0.3,Math.max(1,cw-0.6),Math.max(1,ch-0.6))}
+  y+=rows*ch+22;
+  const bars=(arr,label,chosen,labL,labR)=>{lab(label,y);y+=6;const bh=H*0.11,bw=(W-2*pad)/arr.length;let m=0;for(const v of arr)m=Math.max(m,v);
+    for(let j=0;j<arr.length;j++){const h=m>0?arr[j]/m*bh:0;ctx.fillStyle=j===chosen?C.ball:alpha(C.ink,0.35);ctx.fillRect(pad+j*bw+0.5,y+bh-h,Math.max(1,bw-1),Math.max(1,h))}
+    y+=bh+12;ctx.fillStyle=C.muted;ctx.textAlign='left';ctx.fillText(labL,pad,y);ctx.textAlign='right';ctx.fillText(labR,W-pad,y);ctx.textAlign='left';y+=20};
+  const L=S.last;
+  bars(B.pA,'MBONs Winkel · Stimmen',L?L.dec.ia:-1,'30°','70°');
+  bars(B.pS,'MBONs Kraft · Stimmen',L?L.dec.is:-1,'5,5 m/s','10,5 m/s');
+  // Dopamin
+  const age=(now-S.dopaT)/700,glow=Math.max(0,1-age);const d=S.dopa;
+  lab('Dopamin-Neuronen (PAM / PPL1)',y);
+  const cx=W-pad-14,cy=y-4;ctx.fillStyle=alpha(d>=0?C.reward:C.punish,0.18+0.82*glow*Math.min(1,Math.abs(d)*1.5+0.2));ctx.beginPath();ctx.arc(cx,cy,10+6*glow,0,7);ctx.fill();
+  y+=10;const mid=W/2,bw=(W-2*pad)/2-30;ctx.fillStyle=alpha(C.muted,0.15);ctx.fillRect(pad,y,W-2*pad,10);
+  ctx.fillStyle=d>=0?C.reward:C.punish;const len=Math.max(-1,Math.min(1,d))*bw;ctx.fillRect(len>=0?mid:mid+len,y,Math.abs(len),10);
+  ctx.fillStyle=C.ink;ctx.fillRect(mid-1,y-3,2,16);
+  y+=24;ctx.fillStyle=C.muted;ctx.textAlign='left';ctx.fillText('Strafe',pad,y);ctx.textAlign='right';ctx.fillText('Belohnung',W-pad,y);ctx.textAlign='center';ctx.fillText(L?(S.exam?'Prüfung':'Fehler der Erwartung '+(d>=0?'+':'−')+fmt(Math.abs(d))):'',mid,y);ctx.textAlign='left';
+}
+function drawCurve(){
+  const [ctx,W,H]=fit($('curve'));ctx.fillStyle=C.panel;ctx.fillRect(0,0,W,H);
+  const l=34,r=8,t=8,b=20;ctx.font='11px "IBM Plex Mono", monospace';ctx.fillStyle=C.muted;ctx.strokeStyle=C.line;ctx.lineWidth=1;
+  for(const p of[0,0.5,1]){const yy=t+(1-p)*(H-t-b);ctx.beginPath();ctx.moveTo(l,yy);ctx.lineTo(W-r,yy);ctx.stroke();ctx.textAlign='right';ctx.fillText(Math.round(p*100)+'%',l-6,yy+4)}
+  const c=S.curve;const n=Math.max(c.length,100);ctx.textAlign='left';ctx.fillText('Wurf 10',l,H-4);ctx.textAlign='right';ctx.fillText('Wurf '+(n+9),W-r,H-4);
+  if(c.length<2){ctx.textAlign='center';ctx.fillText('Kurve erscheint ab Wurf 10',(l+W)/2,H/2);return}
+  const X=i=>l+i/(n-1)*(W-l-r),Yv=v=>t+(1-v)*(H-t-b);
+  ctx.beginPath();ctx.moveTo(X(0),Yv(0));c.forEach((v,i)=>ctx.lineTo(X(i),Yv(v)));ctx.lineTo(X(c.length-1),Yv(0));ctx.closePath();ctx.fillStyle=alpha(C.ball,0.15);ctx.fill();
+  ctx.beginPath();c.forEach((v,i)=>i?ctx.lineTo(X(i),Yv(v)):ctx.moveTo(X(i),Yv(v)));ctx.strokeStyle=C.ball;ctx.lineWidth=2;ctx.stroke();
+  const lx=X(c.length-1),ly=Yv(c[c.length-1]);ctx.fillStyle=C.ball;ctx.beginPath();ctx.arc(lx,ly,3.5,0,7);ctx.fill();
+}
+
+// ================= Trikot =================
+// Textur: x = rund um den Körper (Mitte = linke Seite, 1/4 = Rücken, Rand = rechte Seite), y = entlang des Körpers (oben = Kopf)
+function drawJersey(g){
+  const W=1024,H=512,BLUE='#0B6FC6',NAVY='#0E2240',ORANGE='#EF5B25',YELLOW='#FDBB30';
+  const F=n=>`700 ${n}px Oswald, "Arial Narrow", Impact, sans-serif`;
+  g.fillStyle=BLUE;g.fillRect(0,0,W,H);
+  for(const [c,y,h] of [[NAVY,0,16],[ORANGE,16,10],[YELLOW,26,6],[NAVY,32,5]]){g.fillStyle=c;g.fillRect(0,y,W,h)}
+  g.fillStyle=NAVY;g.fillRect(0,H-14,W,14);
+  for(const u of[0.125,0.375,0.625,0.875]){const x=u*W;for(const [c,o,w] of [[NAVY,-10,6],[ORANGE,-4,5],[YELLOW,1,4],[NAVY,5,5]]){g.fillStyle=c;g.fillRect(x+o,36,w,H-50)}}
+  const letter=(t,x,y,px,outline)=>{g.font=F(px);g.textAlign='center';g.textBaseline='alphabetic';g.lineJoin='round';
+    g.strokeStyle=NAVY;g.lineWidth=px*0.16;g.strokeText(t,x,y);g.strokeStyle=outline;g.lineWidth=px*0.08;g.strokeText(t,x,y);g.fillStyle='#FFFFFF';g.fillText(t,x,y)};
+  const arc=(t,cy,px,rad,outline,track)=>{g.font=F(px);const ws=[...t].map(ch=>g.measureText(ch).width*track);const tot=ws.reduce((a,b)=>a+b,0);
+    let ang=-tot/rad/2;for(let i=0;i<t.length;i++){const a=ang+ws[i]/rad/2;g.save();g.translate(Math.sin(a)*rad,cy+rad-Math.cos(a)*rad);g.rotate(a);letter(t[i],0,0,px,outline);g.restore();ang+=ws[i]/rad}};
+  const front=()=>{arc('THUNDER',-22,60,330,'#E03A2F',1.02);letter('2',0,98,100,ORANGE)};
+  // linke Seite (zur Kamera): Text läuft vom Hinterleib zum Kopf
+  g.save();g.translate(W*0.5,H*0.55);g.rotate(-Math.PI/2);front();g.restore();
+  // rechte Seite (über die Naht, deshalb zweimal)
+  for(const x of[0,W]){g.save();g.translate(x,H*0.55);g.rotate(Math.PI/2);front();g.restore()}
+  // Rücken: Name + Nummer
+  g.save();g.translate(W*0.25,0);arc('GILGEOUS-ALEXANDER',118,30,260,ORANGE,0.98);letter('2',0,320,170,ORANGE);g.restore();
+}
+function makeJersey(T){
+  const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');drawJersey(g);
+  const tex=new T.CanvasTexture(c);tex.anisotropy=8;
+  if(document.fonts&&document.fonts.load)document.fonts.load('700 60px Oswald').then(()=>{drawJersey(g);tex.needsUpdate=true}).catch(()=>{});
+  const geo=new T.SphereGeometry(0.6,48,24,-Math.PI,Math.PI*2,0.5,Math.PI-0.95);
+  const m=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,roughness:0.78,metalness:0,side:T.DoubleSide}));
+  m.rotation.x=Math.PI/2;m.castShadow=true;
+  const grp=new T.Group();grp.position.set(0,0.98,0.02);grp.scale.set(0.98,0.86,1.1);grp.add(m);return grp;
+}
+
+// ================= 3D-Halle =================
+// Weltkoordinaten in Metern: Ringmitte bei x=0, Werfer bei x=-D, Wurf entlang +x, z = seitlich
+const V3={ok:false,yaw:-0.28,pitch:0.12,drag:null,trailKey:'',animRef:null,cx:-FREE_D/2,R:0};
+const FLY_S=0.45,PED_H=1.2,PED_X=-0.75;
+function initView(){
+  const host=$('view3d');
+  if(!window.THREE){host.insertAdjacentHTML('beforeend','<div class="fallback">Die 3D-Ansicht konnte nicht geladen werden.</div>');return}
+  const T=THREE;let r;
+  try{r=new T.WebGLRenderer({antialias:true})}catch(e){host.insertAdjacentHTML('beforeend','<div class="fallback">Dein Browser kann hier kein WebGL anzeigen.</div>');return}
+  r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+  host.prepend(r.domElement);
+  const scene=new T.Scene();scene.background=new T.Color(0xC7D0D8);scene.fog=new T.Fog(0xC7D0D8,35,110);
+  const cam=new T.PerspectiveCamera(40,2,0.1,300);
+  scene.add(new T.HemisphereLight(0xF4F6FA,0x8C8672,0.8));
+  const sun=new T.DirectionalLight(0xFFFFFF,0.72);sun.position.set(-4,16,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:50});sun.target.position.set(-4,0,0);scene.add(sun,sun.target);
+  const M=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:0.9,metalness:0,flatShading:true},o||{}));
+  const add=(m,x,y,z,shadow)=>{m.position.set(x,y,z);if(shadow){m.castShadow=true;m.receiveShadow=true}scene.add(m);return m};
+  // Landschaft
+  const ground=new T.Mesh(new T.PlaneGeometry(400,400),M(0xE8E4D6));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+  const hill=(x,z,sx,sy,sz,c)=>{const m=new T.Mesh(new T.SphereGeometry(1,10,6,0,Math.PI*2,0,Math.PI/2),M(c));m.scale.set(sx,sy,sz);add(m,x,0,z)};
+  hill(-30,-38,24,10,12,0x2E5A2C);hill(18,-34,26,12,12,0x29522A);hill(-4,-55,22,7,10,0x356530);
+  const mount=(x,z,rad,h)=>{const m=new T.Mesh(new T.ConeGeometry(rad,h,5),M(0x8E9BAA));m.rotation.y=x;add(m,x,h/2-0.5,z)};
+  mount(-14,-85,20,28);mount(22,-92,22,32);mount(-45,-75,16,20);mount(48,-78,15,18);
+  const tree=(x,z,s)=>{const g=new T.Group();const tr=new T.Mesh(new T.CylinderGeometry(0.15*s,0.22*s,2.4*s,6),M(0x6E5A48));tr.position.y=1.2*s;tr.castShadow=true;
+    const cr=new T.Mesh(new T.IcosahedronGeometry(1.5*s,1),M(0xE9E3DA));cr.position.y=3*s;cr.scale.set(1,0.85,1);cr.castShadow=true;g.add(tr,cr);add(g,x,0,z)};
+  tree(-15,-11,1.3);tree(9,-14,1.1);tree(-22,6,1.2);
+  // Spielfeld (Holz), Zone, Linien
+  const wood=new T.Mesh(new T.PlaneGeometry(16,15),M(0xC9A170,{flatShading:false}));wood.rotation.x=-Math.PI/2;wood.receiveShadow=true;add(wood,-6.4,0.004,0);
+  const key=new T.Mesh(new T.PlaneGeometry(5.8,4.9),M(0xB8693F,{flatShading:false}));key.rotation.x=-Math.PI/2;key.receiveShadow=true;add(key,-1.325,0.007,0);
+  const lineM=new T.MeshBasicMaterial({color:0xF6F3EC});
+  const strip=(x1,z1,x2,z2)=>{const L=Math.hypot(x2-x1,z2-z1);const m=new T.Mesh(new T.BoxGeometry(L,0.004,0.05),lineM);m.rotation.y=-Math.atan2(z2-z1,x2-x1);add(m,(x1+x2)/2,0.01,(z1+z2)/2)};
+  strip(-4.225,-2.45,1.575,-2.45);strip(-4.225,2.45,1.575,2.45);strip(-4.225,-2.45,-4.225,2.45);strip(1.575,-7.5,1.575,7.5);
+  const ring=(rad,cx,t0,tl)=>{const m=new T.Mesh(new T.RingGeometry(rad-0.025,rad+0.025,64,1,t0,tl),lineM);m.rotation.x=-Math.PI/2;add(m,cx,0.01,0)};
+  ring(1.8,-4.225,0,Math.PI*2);ring(6.75,0,Math.PI/2+0.2,Math.PI-0.4);
+  // Korb
+  const rimM=new T.MeshStandardMaterial({color:0xD9432B,roughness:0.5,emissive:0x000000});
+  const rim=new T.Mesh(new T.TorusGeometry(P.rimR,0.012,8,36),rimM);rim.rotation.x=Math.PI/2;add(rim,0,P.rimY,0,true);
+  const net=new T.Mesh(new T.CylinderGeometry(0.225,0.15,0.42,14,3,true),new T.MeshBasicMaterial({color:0xFFFFFF,wireframe:true,transparent:true,opacity:0.75}));add(net,0,P.rimY-0.21,0);
+  const bx=P.rimR+P.boardGap+0.015,bh=P.boardTop-P.boardBot;
+  add(new T.Mesh(new T.BoxGeometry(0.03,bh,1.8),new T.MeshStandardMaterial({color:0xFFFFFF,transparent:true,opacity:0.82,roughness:0.2})),bx,P.boardBot+bh/2,0,true);
+  const sq=new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(0.59,0.45)),new T.LineBasicMaterial({color:0xD9432B}));sq.rotation.y=Math.PI/2;add(sq,bx-0.02,P.rimY+0.25,0);
+  add(new T.Mesh(new T.CylinderGeometry(0.08,0.08,4.3,10),M(0x59616E,{flatShading:false})),1.35,2.15,0,true);
+  add(new T.Mesh(new T.BoxGeometry(1.0,0.08,0.08),M(0x59616E)),0.88,3.6,0,true);
+  add(new T.Mesh(new T.BoxGeometry(0.6,0.3,0.6),M(0x3E4550)),1.35,0.15,0,true);
+  // Werfer: Podest + Fliege (wandert mit der Distanz)
+  const shooter=new T.Group();scene.add(shooter);
+  const ped=new T.Mesh(new T.BoxGeometry(1.1,PED_H,0.95),M(0x5F6B7A));ped.position.set(PED_X,PED_H/2,0);ped.castShadow=true;ped.receiveShadow=true;shooter.add(ped);
+  const fly=new T.Group();fly.scale.setScalar(FLY_S);fly.rotation.y=Math.PI/2;fly.position.set(PED_X,PED_H,0);shooter.add(fly);
+  const part=(par,geo,mat,pos,sc)=>{const m=new T.Mesh(geo,mat);m.position.set(pos[0],pos[1],pos[2]);if(sc)m.scale.set(sc[0],sc[1],sc[2]);m.castShadow=true;par.add(m);return m};
+  part(fly,new T.SphereGeometry(0.55,12,9),M(0x8B7D70),[0,0.98,0],[1,0.88,1.12]);
+  const abd=part(fly,new T.SphereGeometry(0.5,12,9),M(0x6E6157),[0,0.92,-0.98],[0.86,0.76,1.35]);
+  for(let i=0;i<3;i++)part(fly,new T.TorusGeometry(0.36,0.045,5,16),M(0x554A41),[0,0.92,-0.72-i*0.3],[1.12-i*0.17,1-i*0.15,1]);
+  const head=new T.Group();head.position.set(0,1.02,0.72);fly.add(head);
+  part(head,new T.SphereGeometry(0.4,12,9),M(0x9C8E80),[0,0,0.05],[1.2,1,0.72]);
+  const eyeM=M(0xC0362C,{roughness:0.5});
+  for(const s of[-1,1])part(head,new T.IcosahedronGeometry(0.3,1),eyeM,[s*0.37,0.03,0.1],[0.72,1.05,0.95]);
+  part(head,new T.SphereGeometry(0.17,8,6),M(0x7A6C5F),[0,-0.28,0.22],[1,0.8,0.8]);
+  for(const s of[-1,1]){const a=part(head,new T.CylinderGeometry(0.04,0.05,0.22,5),M(0x7A6C5F),[s*0.1,0.08,0.32]);a.rotation.x=1.1;
+    const ar=part(head,new T.CylinderGeometry(0.008,0.008,0.3,3),M(0xCDBB98),[s*0.17,0.06,0.44]);ar.rotation.z=s*1.2}
+  fly.add(makeJersey(T));
+  const wingShape=new T.Shape();wingShape.absellipse(0,0,0.4,1.05,0,Math.PI*2,false,0);
+  const wingGeo=new T.ShapeGeometry(wingShape,24);wingGeo.translate(0,-1.0,0);
+  const wingM=new T.MeshStandardMaterial({color:0xC9CED6,transparent:true,opacity:0.62,side:T.DoubleSide,roughness:0.3,depthWrite:false});
+  const wings=[-1,1].map(s=>{const piv=new T.Group();piv.position.set(s*0.2,1.5,0.0);piv.rotation.order='ZYX';fly.add(piv);
+    const w=new T.Mesh(wingGeo,wingM);w.rotation.x=Math.PI/2;piv.add(w);return{piv,s}});
+  const legM=M(0xCDBB98),cyl=new T.CylinderGeometry(1,1,1,6);
+  const legs=[];for(const s of[-1,1])for(let p=0;p<3;p++){const segs=[0,1,2].map(()=>{const m=new T.Mesh(cyl,legM);m.castShadow=true;fly.add(m);return m});legs.push({s,p,segs})}
+  const Vv=(x,y,z)=>new T.Vector3(x,y,z);
+  const base=[null,
+    [Vv(0.36,0.74,0.0),Vv(0.98,1.1,0.1),Vv(1.42,0.03,0.15),Vv(1.66,0,0.2)],
+    [Vv(0.3,0.74,-0.35),Vv(0.88,1.06,-0.7),Vv(1.18,0.03,-1.32),Vv(1.3,0,-1.58)]];
+  const hold=[Vv(0.28,0.78,0.35),Vv(0.55,1.45,1.05),Vv(0.32,1.95,1.55),Vv(0.22,2.15,1.75)];
+  const push=[Vv(0.28,0.78,0.35),Vv(0.5,1.75,1.3),Vv(0.3,2.45,1.95),Vv(0.22,2.7,2.2)];
+  // Ball, Flugkurven, Wind
+  const ballM=M(0xE2701C,{roughness:0.8,flatShading:false});
+  const ball=new T.Mesh(new T.SphereGeometry(P.ballR,16,12),ballM);ball.castShadow=true;scene.add(ball);
+  const seamM=new T.MeshBasicMaterial({color:0x2A1A10});
+  const seam=new T.Mesh(new T.TorusGeometry(P.ballR*1.01,0.004,4,28),seamM);ball.add(seam);const seam2=seam.clone();seam2.rotation.y=Math.PI/2;ball.add(seam2);
+  const trailGroup=new T.Group();scene.add(trailGroup);
+  const curMat=new T.MeshStandardMaterial({color:0xE2701C,emissive:0x5A2400,roughness:0.6});
+  const cur=new T.Mesh(new T.BufferGeometry(),curMat);cur.castShadow=true;scene.add(cur);
+  const winds=[-1,0,1].map(z=>{const a=new T.ArrowHelper(new T.Vector3(1,0,0),new T.Vector3(0,4.8,z*0.8),1,0x2EA6B8,0.3,0.18);a.visible=false;scene.add(a);return a});
+  Object.assign(V3,{ok:true,T,r,scene,cam,shooter,fly,head,abd,wings,legs,base,hold,push,ball,rimM,trailGroup,cur,curMat,winds,host,w:0,h:0,R:4.8+FREE_D*1.45});
+  const cb=$('closeup');cb.addEventListener('pointerdown',e=>e.stopPropagation());cb.addEventListener('click',()=>{V3.close=!V3.close;cb.setAttribute('aria-pressed',V3.close);cb.textContent=V3.close?'Ganze Halle':'Fliege ansehen';V3.yaw=V3.close?-0.75:-0.28;V3.pitch=V3.close?0.28:0.12});
+  host.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;V3.drag={x:e.clientX,y:e.clientY,yaw:V3.yaw,pitch:V3.pitch};host.setPointerCapture(e.pointerId);host.style.cursor='grabbing'});
+  host.addEventListener('pointermove',e=>{if(!V3.drag)return;V3.yaw=V3.drag.yaw-(e.clientX-V3.drag.x)*0.008;V3.pitch=Math.max(0.03,Math.min(1.25,V3.drag.pitch+(e.clientY-V3.drag.y)*0.006))});
+  const end=()=>{V3.drag=null;host.style.cursor='grab'};host.addEventListener('pointerup',end);host.addEventListener('pointercancel',end);
+  host.addEventListener('dblclick',()=>{V3.yaw=-0.28;V3.pitch=0.12});
+}
+function tubeFrom(path,D,rad){
+  const T=V3.T,pts=[];for(let i=0;i<path.length;i+=2)pts.push(new T.Vector3(path[i][0]-D,path[i][1],0));
+  const last=path[path.length-1];pts.push(new T.Vector3(last[0]-D,last[1],0));
+  if(pts.length<2)pts.push(pts[0].clone().add(new T.Vector3(0.01,0,0)));
+  const segs=Math.max(8,pts.length*2);
+  return{geo:new T.TubeGeometry(new T.CatmullRomCurve3(pts),segs,rad,6,false),segs};
+}
+function setSegment(m,a,b,rad){const T=V3.T;const d=new T.Vector3().subVectors(b,a);const L=d.length();m.position.copy(a).addScaledVector(d,0.5);m.scale.set(rad,L,rad);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())}
+function renderView(now){
+  if(!V3.ok)return;const F=V3,T=F.T;
+  const w=F.host.clientWidth,h=F.host.clientHeight;
+  if(w!==F.w||h!==F.h){F.w=w;F.h=h;F.r.setSize(w,h,false);F.cam.aspect=w/h;F.cam.updateProjectionMatrix()}
+  const t=now/1000,A=S.anim,D=A?A.L.D:S.D;
+  // Kamera folgt sanft der Distanz
+  const tcx=F.close?-D+PED_X+0.05:-D/2-0.2,tR=F.close?2.3*(F.cam.aspect<1.4?1.4:1):(4.8+D*1.45)*(F.cam.aspect<1.4?1.45:1),tY=F.close?1.55:2.6;
+  F.cx+=(tcx-F.cx)*0.08;F.R+=(tR-F.R)*0.08;F.ly=(F.ly??tY)+(tY-(F.ly??tY))*0.08;
+  F.cam.position.set(F.cx+F.R*Math.sin(F.yaw)*Math.cos(F.pitch),F.ly-0.1+F.R*Math.sin(F.pitch),F.R*Math.cos(F.yaw)*Math.cos(F.pitch));
+  F.cam.lookAt(F.cx,F.ly,0);
+  F.shooter.position.x=-D;
+  // Fliege
+  const sinceShot=S.shotT?(now-S.shotT)/1000*Math.max(1,S.speed/1.5):9,sinceRes=S.resT?(now-S.resT)/1000:9;
+  const th=sinceShot<0.15?sinceShot/0.15:Math.max(0,1-(sinceShot-0.15)/0.6);const ease=th*th*(3-2*th);
+  const happy=S.resMade&&sinceRes<1.4,sad=!S.resMade&&S.resT&&sinceRes<1.2;
+  F.fly.position.y=PED_H+(happy?Math.abs(Math.sin(sinceRes*9))*0.18*(1-sinceRes/1.4):Math.sin(t*2.1)*0.006);
+  F.fly.rotation.z=0;F.fly.rotation.x=-0.1*ease+(sad?0.06*Math.sin(Math.min(1,sinceRes*2)*Math.PI):0);
+  F.head.rotation.x=sad?0.25*Math.sin(Math.min(1,sinceRes/1.2)*Math.PI):-0.25;
+  F.head.rotation.y=Math.sin(t*0.7)*0.1;
+  for(const W of F.wings){const flap=happy?0.15+0.55*(0.5+0.5*Math.sin(t*70)):0.1+0.03*Math.sin(t*1.3);W.piv.rotation.set(0,-W.s*0.42,W.s*flap)}
+  F.abd.rotation.x=Math.sin(t*1.7)*0.03;
+  for(const L of F.legs){
+    const pts=L.p===0?F.hold.map((v,i)=>v.clone().lerp(F.push[i],ease)):F.base[L.p].map(v=>v.clone());
+    for(const p of pts)p.x*=L.s;
+    setSegment(L.segs[0],pts[0],pts[1],0.05);setSegment(L.segs[1],pts[1],pts[2],0.038);setSegment(L.segs[2],pts[2],pts[3],0.026);
+  }
+  // Aktuelle Flugkurve + Ball
+  if(A!==F.animRef){F.animRef=A;F.cur.geometry.dispose();
+    if(A){const tb=tubeFrom(A.L.res.path,A.L.D,0.022);F.cur.geometry=tb.geo;F.curSegs=tb.segs;F.curMat.color.setHex(0xE2701C)}else F.cur.geometry=new T.BufferGeometry()}
+  if(A){const pts=A.L.res.path,i=Math.min(pts.length-1,Math.floor((now-A.t0)/1000*S.speed/0.012));
+    const p=pts[i];F.ball.position.set(p[0]-A.L.D,p[1],0);F.ball.rotation.z-=0.25;F.ball.visible=true;
+    const frac=Math.min(1,(i+1)/pts.length);F.cur.geometry.setDrawRange(0,Math.floor(frac*F.curSegs)*6*6);F.cur.visible=true}
+  else{F.ball.position.set(-D,P.releaseY,0);F.ball.visible=true;F.cur.visible=false}
+  // Frühere Flugkurven
+  const lastTr=S.trails[S.trails.length-1];const key=S.trails.length+':'+S.shots+':'+(lastTr?lastTr.path.length:0);
+  if(key!==F.trailKey){F.trailKey=key;
+    for(const c of[...F.trailGroup.children]){c.geometry.dispose();c.material.dispose();F.trailGroup.remove(c)}
+    S.trails.forEach((tr,i)=>{const tb=tubeFrom(tr.path,tr.D,0.009);const op=0.2+0.55*(i+1)/S.trails.length;
+      const m=new T.Mesh(tb.geo,new T.MeshBasicMaterial({color:tr.made?0xF2B43A:0x7E879A,transparent:true,opacity:op,depthWrite:false}));F.trailGroup.add(m)})}
+  // Ringleuchten bei Treffer, Wind-Pfeile
+  const flash=S.resMade&&sinceRes<0.8?1-sinceRes/0.8:0;F.rimM.emissive.setRGB(0.95*flash,0.6*flash,0.1*flash);
+  F.winds.forEach(a=>{a.visible=S.wind!==0;if(a.visible){a.setDirection(new T.Vector3(Math.sign(S.wind),0,0));a.setLength(0.4+Math.abs(S.wind)*1.4,0.3,0.18);
+    a.position.x=-D/2-Math.sign(S.wind)*(0.2+Math.abs(S.wind)*0.7)+((t*Math.abs(S.wind)*0.6)%0.6)*Math.sign(S.wind)}});
+  F.r.render(F.scene,F.cam);
+}
+
+// ================= Gehirnkarte (FlyWire-Stil) =================
+const AT={W:0,H:0,off:null};
+const ATC={optic:'#3FD0E0',ammc:'#5B8CFF',calyx:'#FF4FD8',lobe:'#B57BFF',dan:'#FFC23D',dn:'#FF8A3D',off:'#555A78'};
+// normierte Koordinaten: x 0..1, y 0..0.656 (mal Breite). Rechte Hälfte (Betrachter) = Modell
+const AG={
+  optic:[0.855,0.33,0.115,0.25],ammc:[0.635,0.49,0.032],calyx:[0.665,0.15,0.048],
+  ped:[[0.665,0.15],[0.62,0.24],[0.585,0.30]],vlobe:[[0.585,0.30],[0.585,0.11]],hlobe:[[0.585,0.30],[0.512,0.30]],
+  pam:[0.555,0.37],ppl1:[0.635,0.085],
+  pDist:[[0.80,0.30],[0.75,0.21],[0.70,0.16],[0.665,0.15]],pWind:[[0.635,0.49],[0.69,0.38],[0.70,0.24],[0.67,0.16]],
+  pKC:[[0.665,0.15],[0.62,0.24],[0.585,0.30],[0.585,0.18]],pOut:[[0.585,0.26],[0.565,0.36],[0.535,0.48],[0.52,0.58],[0.515,0.656]],
+  pPAM:[[0.555,0.37],[0.57,0.33],[0.585,0.29]],pPPL:[[0.635,0.085],[0.61,0.10],[0.59,0.13]]
+};
+function inBrain(x,y){
+  const e=(cx,cy,rx,ry)=>((x-cx)/rx)**2+((y-cy)/ry)**2<1;
+  return e(0.5,0.33,0.27,0.24)||e(0.145,0.33,0.115,0.25)||e(0.855,0.33,0.115,0.25)||e(0.38,0.17,0.1,0.11)||e(0.62,0.17,0.1,0.11);
+}
+function buildAtlas(W,H){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');const rng=mulberry32(42);
+  const pal=['#2EC4D6','#7B5CFF','#E040C8','#F2D23A','#FF7A3D','#3D7BFF','#A64DFF','#4DE0A0','#FF4F7B'];
+  // Silhouette
+  g.fillStyle='rgba(60,52,140,0.22)';
+  for(const [cx,cy,rx,ry] of [[0.5,0.33,0.27,0.24],[0.145,0.33,0.115,0.25],[0.855,0.33,0.115,0.25],[0.38,0.17,0.1,0.11],[0.62,0.17,0.1,0.11]]){g.beginPath();g.ellipse(cx*W,cy*W,rx*W,ry*W,0,0,7);g.fill()}
+  // Neuronenfasern: Zufallswege innerhalb des Gehirns
+  for(let n=0;n<520;n++){
+    let x,y;do{x=rng();y=rng()*0.656}while(!inBrain(x,y));
+    const optic=Math.abs(x-0.5)>0.27;let a=rng()*Math.PI*2;const steps=10+Math.floor(rng()*18);
+    g.strokeStyle=pal[Math.floor(rng()*pal.length)];g.globalAlpha=0.16+rng()*0.3;g.lineWidth=(0.4+rng()*1.1)*W/900;
+    g.beginPath();g.moveTo(x*W,y*W);
+    for(let i=0;i<steps;i++){a+=(rng()-0.5)*(optic?1.6:1.1);const st=0.012+rng()*0.014;let nx=x+Math.cos(a)*st,ny=y+Math.sin(a)*st;
+      if(!inBrain(nx,ny)){a+=Math.PI*0.8;continue}g.quadraticCurveTo(x*W,y*W,(x+nx)/2*W,(y+ny)/2*W);x=nx;y=ny}
+    g.stroke();
+  }
+  g.globalAlpha=1;
+  // Lamina-Schichten der optischen Loben
+  for(const sx of[1,-1])for(let k=0;k<3;k++){g.strokeStyle=sx>0?'rgba(63,208,224,0.18)':'rgba(150,155,200,0.12)';g.lineWidth=W/500;g.beginPath();
+    const cx=sx>0?0.855:0.145;g.ellipse(cx*W,0.33*W,(0.115-k*0.03)*W,(0.25-k*0.05)*W,0,0,7);g.stroke()}
+  // Speiseröhre
+  g.fillStyle='#0A0C22';g.beginPath();g.ellipse(0.5*W,0.41*W,0.024*W,0.045*W,0,0,7);g.fill();
+  return c;
+}
+function polyAt(pts,f){let tot=0;const L=[];for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(d);tot+=d}
+  let want=f*tot;for(let i=0;i<L.length;i++){if(want<=L[i]){const u=want/L[i];return[pts[i][0]+(pts[i+1][0]-pts[i][0])*u,pts[i][1]+(pts[i+1][1]-pts[i][1])*u]}want-=L[i]}return pts[pts.length-1]}
+function drawAtlas(now){
+  const [ctx,W,H]=fit($('atlas'));
+  if(AT.W!==W||AT.H!==H||!AT.off){AT.W=W;AT.H=H;const d=window.devicePixelRatio||1;AT.off=buildAtlas(Math.round(W*d),Math.round(H*d))}
+  ctx.fillStyle='#0A0C22';ctx.fillRect(0,0,W,H);
+  const oy=(H-0.656*W)/2;ctx.save();ctx.translate(0,oy);
+  ctx.drawImage(AT.off,0,0,W,H);
+  const X=v=>v*W,mirror=p=>[1-p[0],p[1]];
+  const fs=Math.max(10,W*0.018);ctx.font=`500 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;
+  const sinceShot=S.shotT?(now-S.shotT):1e9, sinceRes=S.resT?(now-S.resT):1e9;
+  const wave=(t0,t1)=>sinceShot<t0?0:sinceShot>t1+400?0:sinceShot>t1?1-(sinceShot-t1)/400:1;
+  let dist=0;for(let i=0;i<28;i++)dist+=B.pn[i];dist=Math.min(1,dist/1.2);
+  const wind=Math.min(1,Math.abs(S.wind)/1.2);
+  const lvl={optic:0.35+0.25*dist+0.4*wave(0,300),ammc:0.25+0.35*wind+0.4*wave(0,300)*(0.3+wind),
+    calyx:0.4+0.6*wave(200,550),lobe:0.4+0.6*wave(400,800),dan:sinceRes<900?1-sinceRes/900:0.15,dn:0.3+0.7*wave(650,1000)};
+  const glow=(col,a,fn)=>{ctx.save();ctx.globalAlpha=a;ctx.shadowColor=col;ctx.shadowBlur=W*0.025*a;ctx.fillStyle=col;ctx.strokeStyle=col;fn();ctx.restore()};
+  const ell=(p,side)=>{const cx=side<0?1-p[0]:p[0];ctx.beginPath();ctx.ellipse(X(cx),X(p[1]),X(p[2]),X(p[3]??p[2]),0,0,7)};
+  const line=(pts,lw)=>{ctx.lineWidth=lw;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(p[0]),X(p[1])):ctx.moveTo(X(p[0]),X(p[1])));ctx.stroke()};
+  // Nicht genutzte Regionen (grau umrandet)
+  ctx.save();ctx.strokeStyle='rgba(150,155,200,0.45)';ctx.setLineDash([3,3]);ctx.lineWidth=1;
+  for(const [cx,cy,rx,ry] of [[0.5,0.2,0.075,0.03],[0.5,0.255,0.04,0.022],[0.28,0.24,0.035,0.035],[0.445,0.47,0.035,0.035],[0.5,0.55,0.07,0.04]]){ctx.beginPath();ctx.ellipse(X(cx),X(cy),X(rx),X(ry),0,0,7);ctx.stroke()}
+  ctx.restore();
+  // Genutzte Regionen, beide Hälften; rechts voll, links schwach
+  for(const side of[1,-1]){
+    const k=side>0?1:0.1,mp=p=>side>0?p:mirror(p),mps=a=>a.map(mp);
+    glow(ATC.optic,0.25*k*lvl.optic,()=>{ell(AG.optic,side);ctx.fill()});
+    glow(ATC.optic,0.9*k*lvl.optic,()=>{ctx.lineWidth=2;ell(AG.optic,side);ctx.stroke()});
+    glow(ATC.ammc,0.85*k*lvl.ammc,()=>{ell(AG.ammc,side);ctx.fill()});
+    glow(ATC.calyx,0.9*k*lvl.calyx,()=>{ell(AG.calyx,side);ctx.fill()});
+    glow(ATC.lobe,0.9*k*lvl.lobe,()=>{line(mps(AG.ped),W*0.014);line(mps(AG.vlobe),W*0.02);line(mps(AG.hlobe),W*0.02)});
+    const danCol=S.dopa>=0?ATC.dan:'#FF4F6A';
+    glow(danCol,(0.35+0.65*lvl.dan)*k,()=>{for(const c of[AG.pam,AG.ppl1]){const p=mp(c);for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(X(p[0]+Math.cos(i*1.3)*0.012),X(p[1]+Math.sin(i*1.7)*0.01),X(0.006),0,7);ctx.fill()}}});
+    glow(ATC.dn,0.85*k*lvl.dn,()=>line(mps(AG.pOut),W*0.006));
+  }
+  // Signalpulse entlang der Bahnen (nur rechte Hälfte)
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  const pulse=(pts,t0,dur,col)=>{const f=(sinceShot-t0)/dur;if(f<0||f>1)return;for(let j=0;j<4;j++){const ff=f-j*0.06;if(ff<0)continue;const p=polyAt(pts,ff);
+    ctx.globalAlpha=1-j*0.22;ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=W*0.02;ctx.beginPath();ctx.arc(X(p[0]),X(p[1]),X(0.007)*(1-j*0.15),0,7);ctx.fill()}};
+  pulse(AG.pDist,0,320,ATC.optic);if(S.wind!==0)pulse(AG.pWind,0,320,ATC.ammc);
+  pulse(AG.pKC,250,350,ATC.calyx);pulse(AG.pOut,600,420,ATC.dn);
+  const dp=(sinceRes)/450;if(dp>=0&&dp<=1){const col=S.dopa>=0?ATC.dan:'#FF4F6A';for(const pts of[AG.pPAM,AG.pPPL]){const p=polyAt(pts,dp);ctx.globalAlpha=1;ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=W*0.03;ctx.beginPath();ctx.arc(X(p[0]),X(p[1]),X(0.009),0,7);ctx.fill()}}
+  ctx.restore();
+  // Beschriftung
+  const lab=(t,x,y,col,al)=>{ctx.textAlign=al||'left';ctx.fillStyle=col;ctx.fillText(t,X(x),X(y))};
+  const hi='rgba(235,238,255,0.92)',lo='rgba(160,165,205,0.75)';
+  lab('Optischer Lobus',0.86,0.62,hi,'center');lab('Distanz',0.86,0.62+fs/W*1.15,ATC.optic,'center');
+  lab('Kelch',0.72,0.12,hi);lab('Loben',0.575,0.075,hi,'right');lab('PPL1',0.655,0.07,ATC.dan);
+  lab('PAM',0.5,0.37,ATC.dan,'right');lab('AMMC · Wind',0.67,0.5,hi);
+  lab('→ Bauchmark, Beine',0.53,0.645,ATC.dn);
+  lab('Zentralkomplex',0.5,0.16,lo,'center');lab('Lat. Horn',0.28,0.19,lo,'center');lab('Antennallobus',0.40,0.53,lo,'center');lab('SEZ',0.5,0.6,lo,'center');
+  lab('Linke Hälfte: im Modell nicht nötig',0.02,0.03,lo);lab('2000 Kenyon-Zellen ≈ ein Pilzkörper',0.98,0.03,lo,'right');
+  ctx.restore();
+}
+
+// ================= Steuerung =================
+function setTraining(on){S.training=on;$('train').setAttribute('aria-pressed',on);$('train').textContent=on?'Training pausieren':'Training starten';if(on&&!S.anim&&!S.turbo)startAnimatedShot()}
+$('train').onclick=()=>setTraining(!S.training);
+$('one').onclick=()=>{if(!S.turbo)startAnimatedShot()};
+$('turbo').onclick=()=>runTurbo(200);
+$('reset').onclick=()=>{const keep=B;B=makeBrain(Math.floor(Math.random()*1e6)+1);B.eta=keep.eta;B.beta=keep.beta;Object.assign(S,{shots:0,made:0,swish:0,bank:0,hist:[],curve:[],trails:[],last:null,dopa:0,anim:null});
+  $('msg').innerHTML='<span class="pill">neues Gehirn</span><span>Alle Synapsen auf null. Die Fliege weiß nichts.</span>';encode(B,S.D,S.wind);kcLayer(B);updateStats();$('sBest').textContent='–';if(S.training)startAnimatedShot()};
+$('mode').onchange=e=>{S.mode=e.target.value;S.trails=[];const[D,w]=S.mode==='free'?[FREE_D,0]:situation();S.D=D;S.wind=w;showSituation();S.curveMark=S.curve.length};
+$('eta').oninput=e=>{B.eta=+e.target.value;$('etaV').textContent=fmt(B.eta)};
+$('cur').oninput=e=>{B.beta=+e.target.value;$('curV').textContent=B.beta<=4?'hoch':B.beta<=9?'mittel':'niedrig'};
+$('spd').oninput=e=>{S.speed=+e.target.value;$('spdV').textContent=fmt(S.speed,1)+'×'};
+$('exam').onchange=e=>{S.exam=e.target.checked};
+
+readTokens();
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTokens();drawCurve()})}catch(e){}
+new MutationObserver(()=>{readTokens();drawCurve()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+addEventListener('resize',drawCurve);
+if(document.fonts)document.fonts.ready.then(drawCurve);
+encode(B,S.D,S.wind);kcLayer(B);softmax(B.mA,B.pA,B.beta);softmax(B.mS,B.pS,B.beta);
+updateStats();$('sBest').textContent='–';showSituation();
+try{initView()}catch(e){console.error(e)}
+requestAnimationFrame(step);
+</script>
+</body>
+</html>
