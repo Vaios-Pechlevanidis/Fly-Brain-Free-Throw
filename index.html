@@ -115,6 +115,43 @@ code{font-family:var(--mono);font-size:13px}
   #view3d #minimap{width:52%;top:54px}
   .caption{margin-top:-6px}
 }
+
+/* Phones: one column, bigger touch targets, compact minimap */
+@media (max-width:860px){.stage.b{grid-template-columns:1fr}}
+@media (max-width:720px){
+  body{padding-block:12px 32px}
+  .wrap{gap:14px}
+  .hero #view3d{max-height:60vh}
+  #view3d #minimap{width:40%;top:56px;left:8px}
+  #view3d .camrow{top:8px;right:8px;left:8px}
+  #view3d .cam{min-height:38px;padding:8px 13px;font-size:14px}
+  .hud{display:grid;gap:12px}
+  .score{order:-1;justify-content:space-between;gap:8px}
+  .score div{align-items:flex-start}
+  .hud .btns{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px}
+  .hud .btns button{padding:10px 6px}
+  button{min-height:44px}
+  select{font-size:16px;min-height:44px}
+  input[type=range]{height:30px}
+  .controls{gap:16px}
+  .caption{font-size:11px}
+  .card{padding:12px}
+  .card h2{flex-direction:column;align-items:flex-start;gap:2px}
+  .legend{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stat b{font-size:20px}
+}
+/* Phones held sideways: tall stage, controls below it */
+@media (max-height:520px) and (orientation:landscape){
+  .hero{overflow:visible;border:0;background:none}
+  .hero #view3d{aspect-ratio:auto;height:88vh;max-height:none;border-radius:10px;border:1px solid var(--line)}
+  .hud{position:static;background:none;color:var(--ink);padding:12px 0 0}
+  .hud .msg{color:var(--ink);text-shadow:none}
+  .hud .pill{border-color:var(--line)}
+  .hud button:not(.primary):not([aria-pressed="true"]){background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+  .score{text-shadow:none}
+  #view3d #minimap{width:30%}
+}
 </style>
 </head>
 <body>
@@ -137,7 +174,7 @@ code{font-family:var(--mono);font-size:13px}
         <div class="btns">
           <button class="primary" id="train" aria-pressed="false">Start training</button>
           <button id="one">One shot</button>
-          <button id="turbo">Turbo: 200 shots</button>
+          <button id="turbo">Turbo ×200</button>
         </div>
       </div>
       <div class="score">
@@ -358,7 +395,7 @@ function step(now){
     if(idx>=pts.length&&!A.done){A.done=true;A.tEnd=now;applyFeedback()}
     if(A.done&&now-A.tEnd>380/S.speed+120){S.anim=null;if(S.training)startAnimatedShot()}
   }
-  try{drawBrain(now);drawAtlas(now,$('atlas'),AT,false);if(!$('minimap').hidden)drawAtlas(now,$('minimap'),ATM,true);renderView(now)}
+  try{if(VIS.brain)drawBrain(now);if(VIS.atlas)drawAtlas(now,$('atlas'),AT,false);if(!$('minimap').hidden)drawAtlas(now,$('minimap'),ATM,true);renderView(now)}
   catch(e){console.error(e)}
   finally{requestAnimationFrame(step)}
 }
@@ -653,6 +690,10 @@ function drawMiniCaption(ctx,W,H,now){
     else if(ss<1250){cur=3;txt='Descending neurons: shot command to the legs'}
   }else{cur=4;txt=(S.dopa>=0?'Reward: synapses stronger +':'Punishment: synapses weaker −')+fmt(Math.abs(S.dopa))}
   const top=0.656*W+4,fs=Math.max(9,Math.round(W*0.042)),cw=W/stages.length;
+  if(W<230){// small minimap (phones): dots + current stage name only
+    const fz=Math.max(10,Math.round(W*0.085));stages.forEach(([n,c],i)=>{ctx.globalAlpha=i===cur?1:0.35;ctx.fillStyle=c;ctx.beginPath();ctx.arc(i*cw+cw/2,top+4,i===cur?3.5:2.5,0,7);ctx.fill()});
+    ctx.globalAlpha=1;ctx.font=`600 ${fz}px "IBM Plex Mono", ui-monospace, monospace`;ctx.textAlign='center';
+    ctx.fillStyle=cur>=0?stages[cur][1]:'rgba(170,175,210,0.85)';ctx.fillText(cur>=0?(cur===4?(S.dopa>=0?'Reward +':'Punish −')+fmt(Math.abs(S.dopa)):stages[cur][0]):'Idle',W/2,top+10+fz,W-6);return}
   ctx.font=`600 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;ctx.textAlign='center';
   stages.forEach(([n,c],i)=>{const on=i===cur;ctx.globalAlpha=on?1:0.35;ctx.fillStyle=c;
     ctx.beginPath();ctx.arc(i*cw+cw/2,top+5,on?4:3,0,7);ctx.fill();ctx.fillText(n,i*cw+cw/2,top+8+fs)});
@@ -707,9 +748,9 @@ function drawAtlas(now,cv,AT,mini){
   lab('Optic lobe',0.86,0.62,hi,'center');lab('Distance',0.86,0.62+fs/W*1.15,ATC.optic,'center');
   lab('Calyx',0.72,0.12,hi);lab('Lobes',0.575,0.075,hi,'right');lab('PPL1',0.655,0.07,ATC.dan);
   lab('PAM',0.5,0.37,ATC.dan,'right');lab('AMMC · Wind',0.67,0.5,hi);
-  lab('→ nerve cord, legs',0.53,0.645,ATC.dn);
-  lab('Central complex',0.5,0.16,lo,'center');lab('Lat. horn',0.28,0.19,lo,'center');lab('Antennal lobe',0.40,0.53,lo,'center');lab('SEZ',0.5,0.6,lo,'center');
-  lab('Left half: not needed by the model',0.02,0.03,lo);lab('2,000 Kenyon cells ≈ one mushroom body',0.98,0.03,lo,'right');
+  lab(W<520?'→ legs':'→ nerve cord, legs',0.53,0.645,ATC.dn);
+  if(W>=520){lab('Central complex',0.5,0.16,lo,'center');lab('Lat. horn',0.28,0.19,lo,'center');lab('Antennal lobe',0.40,0.53,lo,'center');lab('SEZ',0.5,0.6,lo,'center');
+  lab('Left half: not needed by the model',0.02,0.03,lo);lab('2,000 Kenyon cells ≈ one mushroom body',0.98,0.03,lo,'right')}
   ctx.restore();
 }
 
@@ -734,6 +775,9 @@ addEventListener('resize',drawCurve);
 if(document.fonts)document.fonts.ready.then(drawCurve);
 encode(B,S.D,S.wind);kcLayer(B);softmax(B.mA,B.pA,B.beta);softmax(B.mS,B.pS,B.beta);
 updateStats();$('sBest').textContent='–';showSituation();
+// draw the big brain canvases only while they are on screen (saves battery on phones)
+const VIS={brain:true,atlas:true};
+try{const io=new IntersectionObserver(es=>es.forEach(e=>{VIS[e.target.id]=e.isIntersecting}));io.observe($('brain'));io.observe($('atlas'))}catch(e){}
 try{initView()}catch(e){console.error(e)}
 requestAnimationFrame(step);
 </script>
