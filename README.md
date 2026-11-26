@@ -10,6 +10,6 @@ The model is based on the mushroom body, the learning center of *Drosophila*:
 
 The page also has a 3D court that shows each ball's flight path (three.js), a FlyWire-style brain map that lights up the active regions, and a live learning curve.
 
-Everything lives in a single HTML file. Open `index.html` in a browser and press "Training starten" to start training.
+Everything lives in a single HTML file. Open `index.html` in a browser and press **Start training**. Play it online: https://vaios-pechlevanidis.github.io/Fly-Brain-Free-Throw/
 
 > This is a simplified model, not the real FlyWire connectome. Where to go next: [FlyWire](https://flywire.ai), [Drosophila_brain_model](https://github.com/philshiu/Drosophila_brain_model), [FlyGym](https://github.com/NeLy-EPFL/flygym).

@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Eine 3D-Fruchtfliege lernt Basketball-Freiwürfe mit einem Modell ihres Pilzkörpers und Dopamin-Lernen.">
-<title>Fliegenhirn Freiwurf</title>
+<meta name="description" content="A 3D fruit fly learns basketball free throws with a model of its mushroom body and dopamine learning.">
+<title>Fly Brain Free Throw</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Oswald:wght@700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: Labortisch – oben die 3D-Halle mit Flugkurve, darunter Steuerpult, Gehirnkarte + Netzwerk, Lernkurve */
+/* Layout: lab bench – the fly on a 3D stage first, then settings, brain map + network, learning curve */
 :root{
   --bg:#EEF0F5; --panel:#FFFFFF; --ink:#151829; --muted:#5D6278; --line:#D5D8E3;
   --ball:#E2701C; --kc:#1B8C8C; --reward:#E2A01C; --punish:#C8364B; --court:#E9D6B8; --courtline:#C7A982;
@@ -87,7 +87,8 @@ code{font-family:var(--mono);font-size:13px}
 .legend .off{opacity:.55}
 .legend .off i{background:#555a78}
 
-/* Bühne: die Fliege steht im Mittelpunkt, Steuerung und Punktestand liegen als HUD darauf */
+/* Stage: the fly is the center of the page, controls and score sit on top as a HUD */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hero{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#C7D0D8}
 .hero #view3d{aspect-ratio:16/9;max-height:80vh;width:100%;border-radius:0}
 .caption{margin:-10px 0 0;font:12px var(--mono);color:var(--muted)}
@@ -119,109 +120,102 @@ code{font-family:var(--mono);font-size:13px}
 <body>
 
 <div class="wrap">
-  <header>
-    <div>
-      <div class="tag">Drosophila · Pilzkörper · Dopamin-Lernen</div>
-      <h1>Fliegenhirn <em>Freiwurf</em></h1>
-      <p class="sub">Eine Fruchtfliege im Thunder-Trikot lernt Freiwürfe. Ihr simulierter Pilzkörper wählt Winkel und Kraft, Dopamin-Neuronen belohnen Treffer und bestrafen Fehlwürfe. Kein Backprop, nur Fliegenbiologie.</p>
-    </div>
-  </header>
-
-  <section class="hero" aria-label="Die Fliege beim Werfen">
-    <div id="view3d" aria-label="3D-Ansicht: Fruchtfliege auf einem Podest wirft einen Basketball, die Flugkurve wird gezeichnet">
-      <canvas id="minimap" aria-label="Mini-Karte des Fliegengehirns: zeigt, welche Region gerade arbeitet"></canvas>
+  <h1 class="sr-only">Fly Brain Free Throw</h1>
+  <section class="hero" aria-label="The fly shooting">
+    <div id="view3d" aria-label="3D view: a fruit fly on a pedestal shoots a basketball, its flight path is drawn">
+      <canvas id="minimap" aria-label="Fly brain minimap: shows which region is working right now"></canvas>
       <div class="camrow">
-        <div class="seg" role="group" aria-label="Kamera">
-          <button class="cam" data-cam="fly" aria-pressed="true">Fliege</button><button class="cam" data-cam="side" aria-pressed="false">Seite</button><button class="cam" data-cam="close" aria-pressed="false">Nah</button>
+        <div class="seg" role="group" aria-label="Camera">
+          <button class="cam" data-cam="fly" aria-pressed="true">Fly</button><button class="cam" data-cam="side" aria-pressed="false">Side</button><button class="cam" data-cam="close" aria-pressed="false">Close</button>
         </div>
-        <button id="mmbtn" class="cam" aria-pressed="true">Gehirn</button>
+        <button id="mmbtn" class="cam" aria-pressed="true">Brain</button>
       </div>
     </div>
     <div class="hud">
       <div class="hud-left">
-        <div class="msg" id="msg"><span class="pill">bereit</span><span>Drück auf „Training starten“.</span></div>
+        <div class="msg" id="msg"><span class="pill">ready</span><span>Press “Start training”.</span></div>
         <div class="btns">
-          <button class="primary" id="train" aria-pressed="false">Training starten</button>
-          <button id="one">Ein Wurf</button>
-          <button id="turbo">Turbo: 200 Würfe</button>
+          <button class="primary" id="train" aria-pressed="false">Start training</button>
+          <button id="one">One shot</button>
+          <button id="turbo">Turbo: 200 shots</button>
         </div>
       </div>
       <div class="score">
-        <div><b id="hRate">–</b><span>Quote</span></div>
-        <div><b id="hMade">0</b><span>Treffer</span></div>
-        <div><b id="hShots">0</b><span>Würfe</span></div>
+        <div><b id="hRate">–</b><span>Rate</span></div>
+        <div><b id="hMade">0</b><span>Made</span></div>
+        <div><b id="hShots">0</b><span>Shots</span></div>
       </div>
     </div>
   </section>
-  <p class="caption"><span id="situation">4,19 m · kein Wind</span> · Ziehen dreht die Kamera, Doppelklick setzt sie zurück.</p>
+  <p class="caption"><span id="situation">4.19 m · no wind</span> · Drag to rotate the camera, double-click to reset it.</p>
 
   <section class="card">
     <div class="controls">
-      <label>Aufgabe
+      <label>Task
         <select id="mode">
-          <option value="free">Freiwurf (4,19 m)</option>
-          <option value="wind">Freiwurf mit Wind</option>
-          <option value="dist">Verschiedene Distanzen</option>
-          <option value="chaos">Chaos: Distanz + Wind</option>
+          <option value="free">Free throw (4.19 m)</option>
+          <option value="wind">Free throw with wind</option>
+          <option value="dist">Different distances</option>
+          <option value="chaos">Chaos: distance + wind</option>
         </select>
       </label>
-      <label>Dopamin-Stärke (Lernrate) <span class="v" id="etaV">0,60</span><input type="range" id="eta" min="0.05" max="1.5" step="0.05" value="0.6"></label>
-      <label>Neugier (Exploration) <span class="v" id="curV">mittel</span><input type="range" id="cur" min="2" max="16" step="1" value="6"></label>
-      <label>Tempo <span class="v" id="spdV">1,5×</span><input type="range" id="spd" min="0.5" max="5" step="0.5" value="1.5"></label>
-      <label class="check"><input type="checkbox" id="exam"> Prüfung: bester Wurf, ohne Lernen</label>
-      <div class="btns"><button id="reset">Gehirn zurücksetzen</button></div>
+      <label>Dopamine strength (learning rate) <span class="v" id="etaV">0.60</span><input type="range" id="eta" min="0.05" max="1.5" step="0.05" value="0.6"></label>
+      <label>Curiosity (exploration) <span class="v" id="curV">medium</span><input type="range" id="cur" min="2" max="16" step="1" value="6"></label>
+      <label>Speed <span class="v" id="spdV">1.5×</span><input type="range" id="spd" min="0.5" max="5" step="0.5" value="1.5"></label>
+      <label class="check"><input type="checkbox" id="exam"> Exam: best shot, no learning</label>
+      <div class="btns"><button id="reset">Reset brain</button></div>
     </div>
   </section>
 
   <section class="stage b">
     <div class="card">
-      <h2>Gehirnkarte <span class="tag">Frontansicht · welche Teile arbeiten</span></h2>
-      <canvas id="atlas" aria-label="Fliegengehirn von vorn, die vom Modell genutzten Regionen leuchten"></canvas>
+      <h2>Brain map <span class="tag">Front view · which parts are working</span></h2>
+      <canvas id="atlas" aria-label="Fly brain from the front, the regions the model uses light up"></canvas>
       <div class="legend">
-        <div><i style="background:#3FD0E0"></i><p style="margin:0"><b>Optische Loben</b> <span>sehen die Distanz zum Korb</span></p></div>
-        <div><i style="background:#5B8CFF"></i><p style="margin:0"><b>Antennen / AMMC</b> <span>spüren den Wind</span></p></div>
-        <div><i style="background:#FF4FD8"></i><p style="margin:0"><b>Pilzkörper-Kelch</b> <span>Kenyon-Zellen bekommen den Input</span></p></div>
-        <div><i style="background:#B57BFF"></i><p style="margin:0"><b>Pilzkörper-Loben</b> <span>hier sitzen die Lernsynapsen zu den MBONs</span></p></div>
-        <div><i style="background:#FFC23D"></i><p style="margin:0"><b>Dopamin PAM / PPL1</b> <span>Belohnung und Strafe</span></p></div>
-        <div><i style="background:#FF8A3D"></i><p style="margin:0"><b>Absteigende Neurone</b> <span>Befehl an Bauchmark und Beine</span></p></div>
-        <div class="off"><i></i><p style="margin:0"><b>Nicht genutzt</b> <span>Zentralkomplex, Laterales Horn, Antennalloben, SEZ</span></p></div>
+        <div><i style="background:#3FD0E0"></i><p style="margin:0"><b>Optic lobes</b> <span>see the distance to the hoop</span></p></div>
+        <div><i style="background:#5B8CFF"></i><p style="margin:0"><b>Antennae / AMMC</b> <span>feel the wind</span></p></div>
+        <div><i style="background:#FF4FD8"></i><p style="margin:0"><b>Mushroom body calyx</b> <span>Kenyon cells get the input</span></p></div>
+        <div><i style="background:#B57BFF"></i><p style="margin:0"><b>Mushroom body lobes</b> <span>home of the learning synapses onto the MBONs</span></p></div>
+        <div><i style="background:#FFC23D"></i><p style="margin:0"><b>Dopamine PAM / PPL1</b> <span>reward and punishment</span></p></div>
+        <div><i style="background:#FF8A3D"></i><p style="margin:0"><b>Descending neurons</b> <span>command to the nerve cord and legs</span></p></div>
+        <div class="off"><i></i><p style="margin:0"><b>Not used</b> <span>central complex, lateral horn, antennal lobes, SEZ</span></p></div>
       </div>
     </div>
     <div class="card">
-      <h2>Netzwerk <span class="tag">2000 Kenyon-Zellen</span></h2>
-      <canvas id="brain" aria-label="Aktivität im Pilzkörper: Projektionsneuronen, Kenyon-Zellen, Ausgangsneuronen, Dopamin"></canvas>
+      <h2>Network <span class="tag">2,000 Kenyon cells</span></h2>
+      <canvas id="brain" aria-label="Mushroom body activity: projection neurons, Kenyon cells, output neurons, dopamine"></canvas>
     </div>
   </section>
 
   <section class="card">
-    <h2>Lernkurve <span class="tag">Trefferquote, gleitend über 50 Würfe</span></h2>
+    <h2>Learning curve <span class="tag">Make rate, rolling over 50 shots</span></h2>
     <div class="stats">
-      <div class="stat"><b id="sShots">0</b><span>Würfe</span></div>
-      <div class="stat"><b id="sMade">0</b><span>Treffer</span></div>
-      <div class="stat"><b id="sRate">–</b><span>Quote (50)</span></div>
+      <div class="stat"><b id="sShots">0</b><span>Shots</span></div>
+      <div class="stat"><b id="sMade">0</b><span>Made</span></div>
+      <div class="stat"><b id="sRate">–</b><span>Rate (50)</span></div>
       <div class="stat"><b id="sSwish">0</b><span>Swish</span></div>
-      <div class="stat"><b id="sBank">0</b><span>übers Brett</span></div>
-      <div class="stat"><b id="sBest">–</b><span>Lieblingswurf</span></div>
+      <div class="stat"><b id="sBank">0</b><span>Bank shots</span></div>
+      <div class="stat"><b id="sBest">–</b><span>Favorite shot</span></div>
     </div>
-    <canvas id="curve" aria-label="Trefferquote über die Zeit"></canvas>
+    <canvas id="curve" aria-label="Make rate over time"></canvas>
   </section>
 
   <section class="explain">
-    <div><h3>1 · Sinne</h3><p>52 Projektionsneuronen melden Distanz (über die Augen) und Wind (über die Antennen), jedes mit seinem Lieblingswert. Bei der echten Fliege kommen so vor allem Gerüche im Pilzkörper an, einige Kenyon-Zellen bekommen aber auch Bilder von den Augen.</p></div>
-    <div><h3>2 · Sparse Code</h3><p>Jede der 2000 <span class="k">Kenyon-Zellen</span> hört zufällig auf 7 Eingänge. Ein Hemmneuron (APL) lässt nur die stärksten 5 % feuern. Jede Situation bekommt so ein eigenes Muster.</p></div>
-    <div><h3>3 · Handlung</h3><p>Ausgangsneuronen (MBONs) stimmen über Abwurfwinkel und Kraft ab. Die Fliege wählt zufällig, gewichtet nach Stimmen. Die Neugier regelt, wie oft sie Neues probiert.</p></div>
-    <div><h3>4 · Dopamin</h3><p><span class="d">Dopamin-Neuronen</span> vergleichen Ergebnis mit Erwartung. Besser als gedacht stärkt die Synapsen der aktiven Kenyon-Zellen zur gewählten Aktion, schlechter schwächt sie. Das ist die Drei-Faktor-Regel.</p></div>
+    <div><h3>1 · Senses</h3><p>52 projection neurons report distance (through the eyes) and wind (through the antennae), each tuned to its own preferred value. In a real fly this pathway mostly carries smells into the mushroom body, but some Kenyon cells also get input from the eyes.</p></div>
+    <div><h3>2 · Sparse code</h3><p>Each of the 2,000 <span class="k">Kenyon cells</span> listens to 7 random inputs. An inhibitory neuron (APL) lets only the strongest 5% fire, so every situation gets its own pattern.</p></div>
+    <div><h3>3 · Action</h3><p>Output neurons (MBONs) vote on release angle and power. The fly picks at random, weighted by the votes. Curiosity sets how often it tries something new.</p></div>
+    <div><h3>4 · Dopamine</h3><p><span class="d">Dopamine neurons</span> compare the result with what was expected. Better than expected strengthens the synapses from the active Kenyon cells to the chosen action, worse weakens them. This is the three-factor rule.</p></div>
   </section>
 
   <section class="card next">
-    <h2>Nächster Level: das echte Connectome</h2>
-    <p>Die Videos, die du gesehen hast, nutzen meist das vollständige Schaltplan-Modell der Fliege: rund 140.000 Neuronen und 50 Millionen Synapsen, kartiert vom FlyWire-Projekt. Dort sind die Synapsen fest vorgegeben. Man „trainiert“ das Gehirn also nicht direkt, sondern lernt, welche Sinnesneuronen man reizen und welche absteigenden Neuronen man auslesen muss. Bausteine dafür:</p>
+    <h2>Next level: the real connectome</h2>
+    <p>Most fly-brain demos you see online use the complete wiring diagram of the fly: about 140,000 neurons and 50 million synapses, mapped by the FlyWire project. There the synapses are fixed, so you don’t “train” the brain directly. Instead you learn which sensory neurons to stimulate and which descending neurons to read out. Building blocks:</p>
     <ul>
-      <li><a href="https://flywire.ai" target="_blank" rel="noopener">FlyWire</a>: der Schaltplan des ganzen Fliegenhirns.</li>
-      <li><a href="https://github.com/philshiu/Drosophila_brain_model" target="_blank" rel="noopener">Drosophila_brain_model</a> (Shiu et al., Nature 2024): das ganze Connectome als Spiking-Netz in Python/Brian2.</li>
-      <li><a href="https://github.com/NeLy-EPFL/flygym" target="_blank" rel="noopener">FlyGym / NeuroMechFly</a>: ein physikalischer Fliegenkörper in MuJoCo, den ein Gehirnmodell steuern kann.</li>
+      <li><a href="https://flywire.ai" target="_blank" rel="noopener">FlyWire</a>: the wiring diagram of the whole fly brain.</li>
+      <li><a href="https://github.com/philshiu/Drosophila_brain_model" target="_blank" rel="noopener">Drosophila_brain_model</a> (Shiu et al., Nature 2024): the whole connectome as a spiking network in Python/Brian2.</li>
+      <li><a href="https://github.com/NeLy-EPFL/flygym" target="_blank" rel="noopener">FlyGym / NeuroMechFly</a>: a physics-based fly body in MuJoCo that a brain model can control.</li>
     </ul>
-    <p>Die Idee für ein Upgrade: Die Kenyon-Zellen hier durch die echten Pilzkörper-Neuronen aus FlyWire ersetzen und nur die Synapsen zu den Ausgangsneuronen lernen lassen. Genau dort lernt auch die echte Fliege.</p>
+    <p>An idea for an upgrade: replace the Kenyon cells here with the real mushroom body neurons from FlyWire, and let only the synapses onto the output neurons learn. That is exactly where the real fly learns too.</p>
   </section>
 </div>
 
@@ -250,7 +244,7 @@ function simulateShot(D,wind,angDeg,v,keepPath){
     if(y<0||x>D+3||x<-2)break;
   }
   if(err===99)err=3;
-  let dir='';if(!made){if(xCross===null)dir='zu flach / zu kurz';else if(xCross<D)dir='zu kurz';else dir='zu weit';}
+  let dir='';if(!made){if(xCross===null)dir='too flat / too short';else if(xCross<D)dir='too short';else dir='too long';}
   return{made,swish:made&&!touched,bank:made&&bank,rim:made&&touched&&!bank,err,path,dir};
 }
 
@@ -318,8 +312,8 @@ function situation(){
   if(m==='dist'||m==='chaos')D=Math.round((2.6+env()*4.4)*100)/100;
   return[D,w];
 }
-const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
-function showSituation(){$('situation').textContent=`${fmt(S.D)} m · ${S.wind===0?'kein Wind':'Wind '+(S.wind>0?'→ ':'← ')+fmt(Math.abs(S.wind),1)+' m/s²'}`}
+const fmt=(n,d=2)=>n.toFixed(d);
+function showSituation(){$('situation').textContent=`${fmt(S.D)} m · ${S.wind===0?'no wind':'wind '+(S.wind>0?'→ ':'← ')+fmt(Math.abs(S.wind),1)+' m/s²'}`}
 
 function fireShot(animate){
   const [D,w]=situation();S.D=D;S.wind=w;
@@ -337,9 +331,9 @@ function applyFeedback(){
   const L=S.last;if(!L)return;
   S.dopa=L.delta;S.dopaT=performance.now();S.resT=S.dopaT;S.resMade=L.res.made;
   if(L.res.path){S.trails.push({path:L.res.path,made:L.res.made,D:L.D});if(S.trails.length>6)S.trails.shift()}
-  const kind=L.res.swish?'Swish!':L.res.bank?'Übers Brett!':L.res.made?'Ring, rein!':'Daneben';
+  const kind=L.res.swish?'Swish!':L.res.bank?'Bank shot!':L.res.made?'In off the rim!':'Miss';
   const why=L.res.made?'':` (${L.res.dir})`;
-  const dop=S.exam?'Prüfung, kein Lernen':`Dopamin ${L.delta>=0?'+':'−'}${fmt(Math.abs(L.delta))}${L.res.made&&L.delta<0?' (Swish erwartet)':''}`;
+  const dop=S.exam?'Exam, no learning':`Dopamine ${L.delta>=0?'+':'−'}${fmt(Math.abs(L.delta))}${L.res.made&&L.delta<0?' (expected a swish)':''}`;
   $('msg').innerHTML=`<span class="pill ${L.res.made?'hit':'miss'}">${kind}</span><span>${fmt(L.dec.ang,1)}° · ${fmt(L.dec.sp)} m/s${why} · ${dop}</span>`;
   updateStats();
 }
@@ -389,10 +383,10 @@ function drawBrain(now){
   const mono=`11px "IBM Plex Mono", ui-monospace, monospace`;ctx.font=mono;ctx.textAlign='left';
   const pad=6,lab=(t,y)=>{ctx.fillStyle=C.muted;ctx.fillText(t,pad,y)};
   // PNs
-  let y=14;lab('Projektionsneuronen · Distanz | Wind | Kontext',y);y+=8;
+  let y=14;lab('Projection neurons · distance | wind | context',y);y+=8;
   const pw=(W-2*pad)/B.NPN;
   for(let i=0;i<B.NPN;i++){const a=B.pn[i];ctx.fillStyle=i<28?alpha(C.ball,0.12+0.88*a):i<44?alpha(C.kc,0.12+0.88*a):alpha(C.muted,0.5);ctx.fillRect(pad+i*pw+0.5,y,Math.max(1,pw-1),14)}
-  y+=30;lab('Kenyon-Zellen · 2000 · nur ~5 % aktiv',y);y+=8;
+  y+=30;lab('Kenyon cells · 2,000 · only ~5% active',y);y+=8;
   const cols=50,rows=40,cw=(W-2*pad)/cols,ch=Math.min(cw,(H*0.3)/rows);
   ctx.fillStyle=alpha(C.muted,0.12);ctx.fillRect(pad,y,cols*cw,rows*ch);
   ctx.fillStyle=C.kc;for(const k of B.active){const c=k%cols,r=(k/cols)|0;ctx.fillRect(pad+c*cw+0.3,y+r*ch+0.3,Math.max(1,cw-0.6),Math.max(1,ch-0.6))}
@@ -401,23 +395,23 @@ function drawBrain(now){
     for(let j=0;j<arr.length;j++){const h=m>0?arr[j]/m*bh:0;ctx.fillStyle=j===chosen?C.ball:alpha(C.ink,0.35);ctx.fillRect(pad+j*bw+0.5,y+bh-h,Math.max(1,bw-1),Math.max(1,h))}
     y+=bh+12;ctx.fillStyle=C.muted;ctx.textAlign='left';ctx.fillText(labL,pad,y);ctx.textAlign='right';ctx.fillText(labR,W-pad,y);ctx.textAlign='left';y+=20};
   const L=S.last;
-  bars(B.pA,'MBONs Winkel · Stimmen',L?L.dec.ia:-1,'30°','70°');
-  bars(B.pS,'MBONs Kraft · Stimmen',L?L.dec.is:-1,'5,5 m/s','10,5 m/s');
+  bars(B.pA,'MBONs angle · votes',L?L.dec.ia:-1,'30°','70°');
+  bars(B.pS,'MBONs power · votes',L?L.dec.is:-1,'5.5 m/s','10.5 m/s');
   // Dopamin
   const age=(now-S.dopaT)/700,glow=Math.max(0,1-age);const d=S.dopa;
-  lab('Dopamin-Neuronen (PAM / PPL1)',y);
+  lab('Dopamine neurons (PAM / PPL1)',y);
   const cx=W-pad-14,cy=y-4;ctx.fillStyle=alpha(d>=0?C.reward:C.punish,0.18+0.82*glow*Math.min(1,Math.abs(d)*1.5+0.2));ctx.beginPath();ctx.arc(cx,cy,10+6*glow,0,7);ctx.fill();
   y+=10;const mid=W/2,bw=(W-2*pad)/2-30;ctx.fillStyle=alpha(C.muted,0.15);ctx.fillRect(pad,y,W-2*pad,10);
   ctx.fillStyle=d>=0?C.reward:C.punish;const len=Math.max(-1,Math.min(1,d))*bw;ctx.fillRect(len>=0?mid:mid+len,y,Math.abs(len),10);
   ctx.fillStyle=C.ink;ctx.fillRect(mid-1,y-3,2,16);
-  y+=24;ctx.fillStyle=C.muted;ctx.textAlign='left';ctx.fillText('Strafe',pad,y);ctx.textAlign='right';ctx.fillText('Belohnung',W-pad,y);ctx.textAlign='center';ctx.fillText(L?(S.exam?'Prüfung':'Fehler der Erwartung '+(d>=0?'+':'−')+fmt(Math.abs(d))):'',mid,y);ctx.textAlign='left';
+  y+=24;ctx.fillStyle=C.muted;ctx.textAlign='left';ctx.fillText('Punishment',pad,y);ctx.textAlign='right';ctx.fillText('Reward',W-pad,y);ctx.textAlign='center';ctx.fillText(L?(S.exam?'Exam':'Prediction error '+(d>=0?'+':'−')+fmt(Math.abs(d))):'',mid,y);ctx.textAlign='left';
 }
 function drawCurve(){
   const [ctx,W,H]=fit($('curve'));ctx.fillStyle=C.panel;ctx.fillRect(0,0,W,H);
   const l=34,r=8,t=8,b=20;ctx.font='11px "IBM Plex Mono", monospace';ctx.fillStyle=C.muted;ctx.strokeStyle=C.line;ctx.lineWidth=1;
   for(const p of[0,0.5,1]){const yy=t+(1-p)*(H-t-b);ctx.beginPath();ctx.moveTo(l,yy);ctx.lineTo(W-r,yy);ctx.stroke();ctx.textAlign='right';ctx.fillText(Math.round(p*100)+'%',l-6,yy+4)}
-  const c=S.curve;const n=Math.max(c.length,100);ctx.textAlign='left';ctx.fillText('Wurf 10',l,H-4);ctx.textAlign='right';ctx.fillText('Wurf '+(n+9),W-r,H-4);
-  if(c.length<2){ctx.textAlign='center';ctx.fillText('Kurve erscheint ab Wurf 10',(l+W)/2,H/2);return}
+  const c=S.curve;const n=Math.max(c.length,100);ctx.textAlign='left';ctx.fillText('Shot 10',l,H-4);ctx.textAlign='right';ctx.fillText('Shot '+(n+9),W-r,H-4);
+  if(c.length<2){ctx.textAlign='center';ctx.fillText('Curve appears from shot 10',(l+W)/2,H/2);return}
   const X=i=>l+i/(n-1)*(W-l-r),Yv=v=>t+(1-v)*(H-t-b);
   ctx.beginPath();ctx.moveTo(X(0),Yv(0));c.forEach((v,i)=>ctx.lineTo(X(i),Yv(v)));ctx.lineTo(X(c.length-1),Yv(0));ctx.closePath();ctx.fillStyle=alpha(C.ball,0.15);ctx.fill();
   ctx.beginPath();c.forEach((v,i)=>i?ctx.lineTo(X(i),Yv(v)):ctx.moveTo(X(i),Yv(v)));ctx.strokeStyle=C.ball;ctx.lineWidth=2;ctx.stroke();
@@ -462,9 +456,9 @@ const FLY_S=0.45,PED_H=1.2,PED_X=-0.75;
 const CAMS={fly:[-1.0,0.2],side:[-0.28,0.12],close:[-0.75,0.28]};
 function initView(){
   const host=$('view3d');
-  if(!window.THREE){host.insertAdjacentHTML('beforeend','<div class="fallback">Die 3D-Ansicht konnte nicht geladen werden.</div>');return}
+  if(!window.THREE){host.insertAdjacentHTML('beforeend','<div class="fallback">The 3D view could not be loaded.</div>');return}
   const T=THREE;let r;
-  try{r=new T.WebGLRenderer({antialias:true})}catch(e){host.insertAdjacentHTML('beforeend','<div class="fallback">Dein Browser kann hier kein WebGL anzeigen.</div>');return}
+  try{r=new T.WebGLRenderer({antialias:true})}catch(e){host.insertAdjacentHTML('beforeend','<div class="fallback">Your browser can’t show WebGL here.</div>');return}
   r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   host.prepend(r.domElement);
   const scene=new T.Scene();scene.background=new T.Color(0xC7D0D8);scene.fog=new T.Fog(0xC7D0D8,35,110);
@@ -650,14 +644,14 @@ function polyAt(pts,f){let tot=0;const L=[];for(let i=1;i<pts.length;i++){const 
 const ATM={W:0,H:0,off:null};
 function drawMiniCaption(ctx,W,H,now){
   const ss=S.shotT?now-S.shotT:1e9,sr=S.resT?now-S.resT:1e9;
-  const stages=[['Sehen',ATC.optic],['Kelch',ATC.calyx],['Loben',ATC.lobe],['Beine',ATC.dn],['Dopamin',S.dopa>=0?ATC.dan:'#FF4F6A']];
-  let cur=-1,txt='Ruhe · wartet auf den nächsten Wurf';
+  const stages=[['See',ATC.optic],['Calyx',ATC.calyx],['Lobes',ATC.lobe],['Legs',ATC.dn],['Dopamine',S.dopa>=0?ATC.dan:'#FF4F6A']];
+  let cur=-1,txt='Idle · waiting for the next shot';
   if(ss<sr||sr>900){
-    if(ss<300){cur=0;txt=S.wind!==0?'Augen + Antennen: Distanz und Wind':'Augen: Distanz zum Korb'}
-    else if(ss<600){cur=1;txt='Kenyon-Zellen: Muster für diese Lage'}
-    else if(ss<850){cur=2;txt='Pilzkörper-Loben: Winkel + Kraft wählen'}
-    else if(ss<1250){cur=3;txt='Absteigende Neurone: Wurf an die Beine'}
-  }else{cur=4;txt=(S.dopa>=0?'Belohnung: Synapsen stärker +':'Strafe: Synapsen schwächer −')+fmt(Math.abs(S.dopa))}
+    if(ss<300){cur=0;txt=S.wind!==0?'Eyes + antennae: distance and wind':'Eyes: distance to the hoop'}
+    else if(ss<600){cur=1;txt='Kenyon cells: pattern for this situation'}
+    else if(ss<850){cur=2;txt='Mushroom body lobes: pick angle + power'}
+    else if(ss<1250){cur=3;txt='Descending neurons: shot command to the legs'}
+  }else{cur=4;txt=(S.dopa>=0?'Reward: synapses stronger +':'Punishment: synapses weaker −')+fmt(Math.abs(S.dopa))}
   const top=0.656*W+4,fs=Math.max(9,Math.round(W*0.042)),cw=W/stages.length;
   ctx.font=`600 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;ctx.textAlign='center';
   stages.forEach(([n,c],i)=>{const on=i===cur;ctx.globalAlpha=on?1:0.35;ctx.fillStyle=c;
@@ -710,25 +704,25 @@ function drawAtlas(now,cv,AT,mini){
   // Beschriftung
   const lab=(t,x,y,col,al)=>{ctx.textAlign=al||'left';ctx.fillStyle=col;ctx.fillText(t,X(x),X(y))};
   const hi='rgba(235,238,255,0.92)',lo='rgba(160,165,205,0.75)';
-  lab('Optischer Lobus',0.86,0.62,hi,'center');lab('Distanz',0.86,0.62+fs/W*1.15,ATC.optic,'center');
-  lab('Kelch',0.72,0.12,hi);lab('Loben',0.575,0.075,hi,'right');lab('PPL1',0.655,0.07,ATC.dan);
+  lab('Optic lobe',0.86,0.62,hi,'center');lab('Distance',0.86,0.62+fs/W*1.15,ATC.optic,'center');
+  lab('Calyx',0.72,0.12,hi);lab('Lobes',0.575,0.075,hi,'right');lab('PPL1',0.655,0.07,ATC.dan);
   lab('PAM',0.5,0.37,ATC.dan,'right');lab('AMMC · Wind',0.67,0.5,hi);
-  lab('→ Bauchmark, Beine',0.53,0.645,ATC.dn);
-  lab('Zentralkomplex',0.5,0.16,lo,'center');lab('Lat. Horn',0.28,0.19,lo,'center');lab('Antennallobus',0.40,0.53,lo,'center');lab('SEZ',0.5,0.6,lo,'center');
-  lab('Linke Hälfte: im Modell nicht nötig',0.02,0.03,lo);lab('2000 Kenyon-Zellen ≈ ein Pilzkörper',0.98,0.03,lo,'right');
+  lab('→ nerve cord, legs',0.53,0.645,ATC.dn);
+  lab('Central complex',0.5,0.16,lo,'center');lab('Lat. horn',0.28,0.19,lo,'center');lab('Antennal lobe',0.40,0.53,lo,'center');lab('SEZ',0.5,0.6,lo,'center');
+  lab('Left half: not needed by the model',0.02,0.03,lo);lab('2,000 Kenyon cells ≈ one mushroom body',0.98,0.03,lo,'right');
   ctx.restore();
 }
 
 // ================= Steuerung =================
-function setTraining(on){S.training=on;$('train').setAttribute('aria-pressed',on);$('train').textContent=on?'Training pausieren':'Training starten';if(on&&!S.anim&&!S.turbo)startAnimatedShot()}
+function setTraining(on){S.training=on;$('train').setAttribute('aria-pressed',on);$('train').textContent=on?'Pause training':'Start training';if(on&&!S.anim&&!S.turbo)startAnimatedShot()}
 $('train').onclick=()=>setTraining(!S.training);
 $('one').onclick=()=>{if(!S.turbo)startAnimatedShot()};
 $('turbo').onclick=()=>runTurbo(200);
 $('reset').onclick=()=>{const keep=B;B=makeBrain(Math.floor(Math.random()*1e6)+1);B.eta=keep.eta;B.beta=keep.beta;Object.assign(S,{shots:0,made:0,swish:0,bank:0,hist:[],curve:[],trails:[],last:null,dopa:0,anim:null});
-  $('msg').innerHTML='<span class="pill">neues Gehirn</span><span>Alle Synapsen auf null. Die Fliege weiß nichts.</span>';encode(B,S.D,S.wind);kcLayer(B);updateStats();$('sBest').textContent='–';if(S.training)startAnimatedShot()};
+  $('msg').innerHTML='<span class="pill">new brain</span><span>All synapses reset to zero. The fly knows nothing.</span>';encode(B,S.D,S.wind);kcLayer(B);updateStats();$('sBest').textContent='–';if(S.training)startAnimatedShot()};
 $('mode').onchange=e=>{S.mode=e.target.value;S.trails=[];const[D,w]=S.mode==='free'?[FREE_D,0]:situation();S.D=D;S.wind=w;showSituation();S.curveMark=S.curve.length};
 $('eta').oninput=e=>{B.eta=+e.target.value;$('etaV').textContent=fmt(B.eta)};
-$('cur').oninput=e=>{B.beta=+e.target.value;$('curV').textContent=B.beta<=4?'hoch':B.beta<=9?'mittel':'niedrig'};
+$('cur').oninput=e=>{B.beta=+e.target.value;$('curV').textContent=B.beta<=4?'high':B.beta<=9?'medium':'low'};
 $('spd').oninput=e=>{S.speed=+e.target.value;$('spdV').textContent=fmt(S.speed,1)+'×'};
 $('exam').onchange=e=>{S.exam=e.target.checked};
 $('mmbtn').onclick=()=>{const on=$('mmbtn').getAttribute('aria-pressed')!=='true';$('mmbtn').setAttribute('aria-pressed',on);$('minimap').hidden=!on};
