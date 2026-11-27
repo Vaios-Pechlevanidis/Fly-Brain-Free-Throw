@@ -209,7 +209,7 @@ code{font-family:var(--mono);font-size:13px}
       <h2>Brain map <span class="tag">Front view · which parts are working</span></h2>
       <canvas id="atlas" aria-label="Fly brain from the front, the regions the model uses light up"></canvas>
       <div class="legend">
-        <div><i style="background:#3FD0E0"></i><p style="margin:0"><b>Optic lobes</b> <span>see the distance to the hoop</span></p></div>
+        <div><i style="background:#3FD0E0"></i><p style="margin:0"><b>Optic lobes</b> <span>medulla + lobula see the distance to the hoop</span></p></div>
         <div><i style="background:#5B8CFF"></i><p style="margin:0"><b>Antennae / AMMC</b> <span>feel the wind</span></p></div>
         <div><i style="background:#FF4FD8"></i><p style="margin:0"><b>Mushroom body calyx</b> <span>Kenyon cells get the input</span></p></div>
         <div><i style="background:#B57BFF"></i><p style="margin:0"><b>Mushroom body lobes</b> <span>home of the learning synapses onto the MBONs</span></p></div>
@@ -635,44 +635,109 @@ function renderView(now){
   F.r.render(F.scene,F.cam);
 }
 
-// ================= Gehirnkarte (FlyWire-Stil) =================
+// ================= Brain map (anatomical front view, FlyWire style) =================
 const AT={W:0,H:0,off:null};
 const ATC={optic:'#3FD0E0',ammc:'#5B8CFF',calyx:'#FF4FD8',lobe:'#B57BFF',dan:'#FFC23D',dn:'#FF8A3D',off:'#555A78'};
-// normierte Koordinaten: x 0..1, y 0..0.656 (mal Breite). Rechte Hälfte (Betrachter) = Modell
-const AG={
-  optic:[0.855,0.33,0.115,0.25],ammc:[0.635,0.49,0.032],calyx:[0.665,0.15,0.048],
-  ped:[[0.665,0.15],[0.62,0.24],[0.585,0.30]],vlobe:[[0.585,0.30],[0.585,0.11]],hlobe:[[0.585,0.30],[0.512,0.30]],
-  pam:[0.555,0.37],ppl1:[0.635,0.085],
-  pDist:[[0.80,0.30],[0.75,0.21],[0.70,0.16],[0.665,0.15]],pWind:[[0.635,0.49],[0.69,0.38],[0.70,0.24],[0.67,0.16]],
-  pKC:[[0.665,0.15],[0.62,0.24],[0.585,0.30],[0.585,0.18]],pOut:[[0.585,0.26],[0.565,0.36],[0.535,0.48],[0.52,0.58],[0.515,0.656]],
-  pPAM:[[0.555,0.37],[0.57,0.33],[0.585,0.29]],pPPL:[[0.635,0.085],[0.61,0.10],[0.59,0.13]]
+// normalized coords: x 0..1, y 0..0.656 (times width). Right half (viewer) = the model, left half is its mirror image
+const D2R=Math.PI/180;
+const ellPts=(cx,cy,rx,ry,a0,a1,n=36)=>{const o=[];for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*D2R;o.push([cx+rx*Math.cos(a),cy+ry*Math.sin(a)])}return o};
+const ring=(cx,cy,rx,ry)=>ellPts(cx,cy,rx,ry,0,360,32).slice(0,-1);
+// right half of the brain outline: dorsal midline, over the optic lobe, down to the neck
+const OUTL=[[0.5,0.118],[0.535,0.096],[0.585,0.088],[0.635,0.1],[0.68,0.126],[0.712,0.152],[0.745,0.118],[0.8,0.078],[0.865,0.066],[0.925,0.092],[0.968,0.16],[0.988,0.25],[0.99,0.34],[0.975,0.43],[0.935,0.505],[0.875,0.552],[0.81,0.556],[0.76,0.52],[0.722,0.478],[0.688,0.468],[0.655,0.488],[0.615,0.53],[0.575,0.566],[0.548,0.6],[0.536,0.63],[0.532,0.652]];
+const BRAIN_OUTLINE=[...OUTL,...OUTL.slice(1).map(p=>[1-p[0],p[1]]).reverse()];
+// paired neuropils (right hemisphere)
+const NP={
+  lamina:[...ellPts(0.875,0.312,0.105,0.238,-92,92),...ellPts(0.872,0.312,0.088,0.218,92,-92)],
+  medulla:[...ellPts(0.862,0.315,0.082,0.205,-102,102),...ellPts(0.848,0.315,0.03,0.172,102,-102)],
+  lplate:ring(0.826,0.33,0.017,0.1),lobula:ring(0.789,0.335,0.03,0.118),
+  lh:ring(0.712,0.215,0.03,0.036),al:ring(0.567,0.442,0.04,0.04),ammc:ring(0.636,0.49,0.03,0.022),calyx:ring(0.655,0.165,0.036,0.034)
 };
-function inBrain(x,y){
-  const e=(cx,cy,rx,ry)=>((x-cx)/rx)**2+((y-cy)/ry)**2<1;
-  return e(0.5,0.33,0.27,0.24)||e(0.145,0.33,0.115,0.25)||e(0.855,0.33,0.115,0.25)||e(0.38,0.17,0.1,0.11)||e(0.62,0.17,0.1,0.11);
+// mushroom body: peduncle, vertical (alpha, alpha') and medial (beta, gamma) lobes
+const MB={ped:[[0.648,0.19],[0.625,0.25],[0.598,0.305]],
+  alpha2:[[0.606,0.3],[0.603,0.22],[0.612,0.15]],alpha:[[0.598,0.305],[0.586,0.22],[0.592,0.13]],
+  gamma:[[0.598,0.295],[0.565,0.29],[0.538,0.288]],beta:[[0.598,0.315],[0.56,0.322],[0.532,0.322]]};
+// unpaired midline structures
+const MID={pb:[[0.448,0.168],[0.47,0.152],[0.5,0.147],[0.53,0.152],[0.552,0.168]],
+  fb:[...ellPts(0.5,0.222,0.062,0.04,180,360,20),[0.53,0.226],[0.5,0.23],[0.47,0.226]],
+  eb:ring(0.5,0.262,0.028,0.017),sez:ring(0.5,0.548,0.072,0.05),eso:ring(0.5,0.455,0.022,0.036)};
+// signal routes for the pulses
+const AG={pam:[0.55,0.362],ppl1:[0.627,0.104],
+  pDist:[[0.85,0.3],[0.79,0.275],[0.74,0.215],[0.695,0.178],[0.66,0.166]],
+  pWind:[[0.636,0.49],[0.668,0.4],[0.686,0.3],[0.682,0.215],[0.662,0.172]],
+  pKC:[[0.655,0.165],[0.626,0.245],[0.598,0.305],[0.587,0.22],[0.592,0.135]],
+  pOut:[[0.598,0.31],[0.612,0.37],[0.602,0.44],[0.568,0.52],[0.542,0.59],[0.528,0.656]],
+  pPAM:[[0.55,0.362],[0.562,0.338],[0.578,0.318]],pPPL:[[0.627,0.104],[0.61,0.115],[0.594,0.13]]};
+// smooth Catmull-Rom curve through points (works on a canvas context or a Path2D)
+function pathOf(g,pts,W,closed){
+  const n=pts.length,P=i=>closed?pts[(i+n)%n]:pts[Math.max(0,Math.min(n-1,i))];
+  g.moveTo(pts[0][0]*W,pts[0][1]*W);
+  for(let i=0;i<(closed?n:n-1);i++){const p0=P(i-1),p1=P(i),p2=P(i+1),p3=P(i+2);
+    g.bezierCurveTo((p1[0]+(p2[0]-p0[0])/6)*W,(p1[1]+(p2[1]-p0[1])/6)*W,(p2[0]-(p3[0]-p1[0])/6)*W,(p2[1]-(p3[1]-p1[1])/6)*W,p2[0]*W,p2[1]*W)}
+  if(closed)g.closePath();
 }
+const mirrorPts=(pts,side)=>side>0?pts:pts.map(p=>[1-p[0],p[1]]);
+function shape(g,pts,W,side){g.beginPath();pathOf(g,mirrorPts(pts,side),W,true)}
+function tube(g,pts,W,side,lw,bulb){const m=mirrorPts(pts,side);g.lineWidth=lw*W;g.lineCap='round';g.lineJoin='round';g.beginPath();pathOf(g,m,W,false);g.stroke();
+  if(bulb){const e=m[m.length-1];g.beginPath();g.arc(e[0]*W,e[1]*W,lw*W*bulb,0,7);g.fill()}}
+function drawMB(g,W,side){tube(g,MB.ped,W,side,0.0085);tube(g,MB.alpha2,W,side,0.0075,0.75);tube(g,MB.alpha,W,side,0.0115,0.8);tube(g,MB.gamma,W,side,0.0105,0.75);tube(g,MB.beta,W,side,0.0115,0.8)}
 function buildAtlas(W,H){
-  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');const rng=mulberry32(42);
-  const pal=['#2EC4D6','#7B5CFF','#E040C8','#F2D23A','#FF7A3D','#3D7BFF','#A64DFF','#4DE0A0','#FF4F7B'];
-  // Silhouette
-  g.fillStyle='rgba(60,52,140,0.22)';
-  for(const [cx,cy,rx,ry] of [[0.5,0.33,0.27,0.24],[0.145,0.33,0.115,0.25],[0.855,0.33,0.115,0.25],[0.38,0.17,0.1,0.11],[0.62,0.17,0.1,0.11]]){g.beginPath();g.ellipse(cx*W,cy*W,rx*W,ry*W,0,0,7);g.fill()}
-  // Neuronenfasern: Zufallswege innerhalb des Gehirns
-  for(let n=0;n<520;n++){
-    let x,y;do{x=rng();y=rng()*0.656}while(!inBrain(x,y));
-    const optic=Math.abs(x-0.5)>0.27;let a=rng()*Math.PI*2;const steps=10+Math.floor(rng()*18);
-    g.strokeStyle=pal[Math.floor(rng()*pal.length)];g.globalAlpha=0.16+rng()*0.3;g.lineWidth=(0.4+rng()*1.1)*W/900;
-    g.beginPath();g.moveTo(x*W,y*W);
-    for(let i=0;i<steps;i++){a+=(rng()-0.5)*(optic?1.6:1.1);const st=0.012+rng()*0.014;let nx=x+Math.cos(a)*st,ny=y+Math.sin(a)*st;
-      if(!inBrain(nx,ny)){a+=Math.PI*0.8;continue}g.quadraticCurveTo(x*W,y*W,(x+nx)/2*W,(y+ny)/2*W);x=nx;y=ny}
-    g.stroke();
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');const rng=mulberry32(42);const s=W/900;
+  const out=new Path2D();pathOf(out,BRAIN_OUTLINE,W,true);
+  // halo + body
+  g.save();g.shadowColor='rgba(120,100,255,0.5)';g.shadowBlur=24*s;g.fillStyle='#120F33';g.fill(out);g.restore();
+  g.save();g.clip(out);
+  const shade=(cx,cy,r,col)=>{const gr=g.createRadialGradient(cx*W,cy*W,0,cx*W,cy*W,r*W);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(18,15,51,0)');g.fillStyle=gr;g.fillRect(0,0,W,H)};
+  shade(0.5,0.3,0.3,'rgba(70,58,160,0.55)');shade(0.86,0.31,0.16,'rgba(40,90,150,0.45)');shade(0.14,0.31,0.16,'rgba(40,90,150,0.45)');
+  // cell-body rind (cortex) along the edge
+  g.lineWidth=0.045*W;
+  for(let n=0;n<3200;n++){const x=rng()*W,y=rng()*0.66*W;if(!g.isPointInStroke(out,x,y))continue;
+    g.fillStyle=`rgba(${170+rng()*60|0},${150+rng()*50|0},255,${(0.12+rng()*0.3).toFixed(2)})`;g.beginPath();g.arc(x,y,(0.8+rng()*1.6)*s,0,7);g.fill()}
+  // optic lobes: retinotopic columns (lamina -> medulla -> lobula) and medulla layers
+  const opal=['#2EC4D6','#3D7BFF','#4DE0A0','#7B5CFF'];
+  for(const side of[1,-1]){const X=x=>(side>0?x:1-x)*W;
+    for(let i=0;i<120;i++){const a=(-88+176*i/119+(rng()-0.5)*1.5)*D2R,ca=Math.cos(a),sa=Math.sin(a);
+      g.strokeStyle=opal[i%opal.length];g.globalAlpha=0.12+rng()*0.18;g.lineWidth=(0.5+rng()*0.8)*s;g.beginPath();
+      g.moveTo(X(0.875+0.103*ca),(0.312+0.236*sa)*W);g.quadraticCurveTo(X(0.85+0.04*ca),(0.315+0.175*sa)*W,X(0.789+0.02*ca),(0.335+0.1*sa)*W);g.stroke()}
+    for(let k=0;k<8;k++){const f=k/7;g.strokeStyle='#5FD8E8';g.globalAlpha=0.1+0.1*(k%2);g.lineWidth=0.8*s;g.beginPath();
+      ellPts(0.862-0.014*f,0.315,0.082-0.052*f,0.205-0.033*f,-100,100,40).forEach((p,i)=>i?g.lineTo(X(p[0]),p[1]*W):g.moveTo(X(p[0]),p[1]*W));g.stroke()}
+    // optic tracts into the central brain
+    for(let n=0;n<40;n++){const y0=0.24+rng()*0.2,x1=0.6+rng()*0.1,y1=0.18+rng()*0.3;g.strokeStyle=opal[n%opal.length];g.globalAlpha=0.08+rng()*0.14;g.lineWidth=(0.4+rng()*0.8)*s;
+      g.beginPath();g.moveTo(X(0.79),y0*W);g.quadraticCurveTo(X(0.73),((y0+y1)/2+(rng()-0.5)*0.05)*W,X(x1),y1*W);g.stroke()}
   }
+  // central brain: neuron fibers, commissures, neck connective
+  const cpal=['#7B5CFF','#E040C8','#A64DFF','#3D7BFF','#FF4F7B','#F2D23A','#4DE0A0','#FF7A3D'];
+  const inC=(x,y)=>Math.abs(x-0.5)<0.235&&g.isPointInPath(out,x*W,y*W);
+  for(let n=0;n<460;n++){let x,y,t=0;do{x=0.265+rng()*0.47;y=0.09+rng()*0.56;t++}while(!inC(x,y)&&t<60);
+    let a=rng()*Math.PI*2;const steps=8+Math.floor(rng()*16);
+    g.strokeStyle=cpal[Math.floor(rng()*cpal.length)];g.globalAlpha=0.1+rng()*0.25;g.lineWidth=(0.4+rng()*1)*s;g.beginPath();g.moveTo(x*W,y*W);
+    for(let i=0;i<steps;i++){a+=(rng()-0.5)*0.9;const st=0.01+rng()*0.012,nx=x+Math.cos(a)*st,ny=y+Math.sin(a)*st;
+      if(!inC(nx,ny)){a+=Math.PI*0.7;continue}g.quadraticCurveTo(x*W,y*W,(x+nx)/2*W,(y+ny)/2*W);x=nx;y=ny}
+    g.stroke()}
+  for(let n=0;n<70;n++){const y=0.17+rng()*0.26,x0=0.3+rng()*0.12,x1=1-(0.3+rng()*0.12),sag=(rng()-0.3)*0.06;
+    g.strokeStyle=cpal[n%cpal.length];g.globalAlpha=0.08+rng()*0.14;g.lineWidth=(0.4+rng()*0.8)*s;
+    g.beginPath();g.moveTo(x0*W,y*W);g.bezierCurveTo(0.45*W,(y+sag)*W,0.55*W,(y+sag)*W,x1*W,(y+(rng()-0.5)*0.04)*W);g.stroke()}
+  for(let n=0;n<36;n++){const x0=0.44+rng()*0.12,y0=0.38+rng()*0.12,xe=0.474+rng()*0.052;g.strokeStyle=cpal[n%cpal.length];g.globalAlpha=0.1+rng()*0.18;g.lineWidth=(0.5+rng()*0.8)*s;
+    g.beginPath();g.moveTo(x0*W,y0*W);g.bezierCurveTo(x0*W,(y0+0.12)*W,xe*W,0.56*W,xe*W,0.67*W);g.stroke()}
   g.globalAlpha=1;
-  // Lamina-Schichten der optischen Loben
-  for(const sx of[1,-1])for(let k=0;k<3;k++){g.strokeStyle=sx>0?'rgba(63,208,224,0.18)':'rgba(150,155,200,0.12)';g.lineWidth=W/500;g.beginPath();
-    const cx=sx>0?0.855:0.145;g.ellipse(cx*W,0.33*W,(0.115-k*0.03)*W,(0.25-k*0.05)*W,0,0,7);g.stroke()}
-  // Speiseröhre
-  g.fillStyle='#0A0C22';g.beginPath();g.ellipse(0.5*W,0.41*W,0.024*W,0.045*W,0,0,7);g.fill();
+  // neuropil shells (grey, like FlyWire's neuropil meshes)
+  const F='rgba(150,155,220,0.10)',E='rgba(190,195,245,0.32)';g.lineWidth=0.9*s;
+  const shell=(pts,side)=>{shape(g,pts,W,side);g.fillStyle=F;g.fill();g.strokeStyle=E;g.stroke()};
+  for(const side of[1,-1]){
+    for(const k of['lamina','medulla','lplate','lobula','lh','al','ammc','calyx'])shell(NP[k],side);
+    g.strokeStyle='rgba(170,165,240,0.13)';g.fillStyle='rgba(170,165,240,0.13)';drawMB(g,W,side);
+    // glomeruli in antennal lobe and calyx
+    g.strokeStyle=E;g.lineWidth=0.7*s;
+    for(const [cx,cy,r,nG,gr] of[[0.567,0.442,0.033,26,0.0065],[0.655,0.165,0.028,18,0.0055]])
+      for(let i=0;i<nG;i++){const a=rng()*7,d=Math.sqrt(rng())*r;g.beginPath();g.arc((side>0?cx+Math.cos(a)*d:1-cx-Math.cos(a)*d)*W,(cy+Math.sin(a)*d)*W,gr*W*(0.7+rng()*0.5),0,7);g.stroke()}
+    g.lineWidth=0.9*s;
+  }
+  for(const k of['fb','sez'])shell(MID[k],1);
+  g.strokeStyle='rgba(190,195,245,0.35)';g.fillStyle='rgba(190,195,245,0.35)';tube(g,MID.pb,W,1,0.007);
+  g.lineWidth=0.008*W;shape(g,MID.eb,W,1);g.stroke();
+  // esophagus foramen
+  g.save();g.shadowColor='#05061A';g.shadowBlur=8*s;g.fillStyle='#0A0C22';shape(g,MID.eso,W,1);g.fill();g.restore();
+  g.restore();
+  g.strokeStyle='rgba(175,160,255,0.5)';g.lineWidth=1.3*s;g.stroke(out);
   return c;
 }
 function polyAt(pts,f){let tot=0;const L=[];for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(d);tot+=d}
@@ -706,7 +771,7 @@ function drawAtlas(now,cv,AT,mini){
   ctx.fillStyle='#0A0C22';ctx.fillRect(0,0,W,H);
   const oy=mini?0:(H-0.656*W)/2;ctx.save();ctx.translate(0,oy);
   ctx.drawImage(AT.off,0,0,W,H);
-  const X=v=>v*W,mirror=p=>[1-p[0],p[1]];
+  const X=v=>v*W;
   const fs=Math.max(10,W*0.018);ctx.font=`500 ${fs}px "IBM Plex Mono", ui-monospace, monospace`;
   const sinceShot=S.shotT?(now-S.shotT):1e9, sinceRes=S.resT?(now-S.resT):1e9;
   const wave=(t0,t1)=>sinceShot<t0?0:sinceShot>t1+400?0:sinceShot>t1?1-(sinceShot-t1)/400:1;
@@ -714,26 +779,23 @@ function drawAtlas(now,cv,AT,mini){
   const wind=Math.min(1,Math.abs(S.wind)/1.2);
   const lvl={optic:0.35+0.25*dist+0.4*wave(0,300),ammc:0.25+0.35*wind+0.4*wave(0,300)*(0.3+wind),
     calyx:0.4+0.6*wave(200,550),lobe:0.4+0.6*wave(400,800),dan:sinceRes<900?1-sinceRes/900:0.15,dn:0.3+0.7*wave(650,1000)};
-  const glow=(col,a,fn)=>{ctx.save();ctx.globalAlpha=a;ctx.shadowColor=col;ctx.shadowBlur=W*0.025*a;ctx.fillStyle=col;ctx.strokeStyle=col;fn();ctx.restore()};
-  const ell=(p,side)=>{const cx=side<0?1-p[0]:p[0];ctx.beginPath();ctx.ellipse(X(cx),X(p[1]),X(p[2]),X(p[3]??p[2]),0,0,7)};
-  const line=(pts,lw)=>{ctx.lineWidth=lw;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(p[0]),X(p[1])):ctx.moveTo(X(p[0]),X(p[1])));ctx.stroke()};
-  // Nicht genutzte Regionen (grau umrandet)
-  ctx.save();ctx.strokeStyle='rgba(150,155,200,0.45)';ctx.setLineDash([3,3]);ctx.lineWidth=1;
-  for(const [cx,cy,rx,ry] of [[0.5,0.2,0.075,0.03],[0.5,0.255,0.04,0.022],[0.28,0.24,0.035,0.035],[0.445,0.47,0.035,0.035],[0.5,0.55,0.07,0.04]]){ctx.beginPath();ctx.ellipse(X(cx),X(cy),X(rx),X(ry),0,0,7);ctx.stroke()}
-  ctx.restore();
-  // Genutzte Regionen, beide Hälften; rechts voll, links schwach
+  const glow=(col,a,fn)=>{if(a<=0.004)return;ctx.save();ctx.globalAlpha=Math.min(1,a);ctx.shadowColor=col;ctx.shadowBlur=W*0.022*Math.min(1,a);ctx.fillStyle=col;ctx.strokeStyle=col;fn();ctx.restore()};
+  const edgeW=Math.max(1,W*0.0022);
+  // regions the model uses, both halves; right half full, left half faint
   for(const side of[1,-1]){
-    const k=side>0?1:0.1,mp=p=>side>0?p:mirror(p),mps=a=>a.map(mp);
-    glow(ATC.optic,0.25*k*lvl.optic,()=>{ell(AG.optic,side);ctx.fill()});
-    glow(ATC.optic,0.9*k*lvl.optic,()=>{ctx.lineWidth=2;ell(AG.optic,side);ctx.stroke()});
-    glow(ATC.ammc,0.85*k*lvl.ammc,()=>{ell(AG.ammc,side);ctx.fill()});
-    glow(ATC.calyx,0.9*k*lvl.calyx,()=>{ell(AG.calyx,side);ctx.fill()});
-    glow(ATC.lobe,0.9*k*lvl.lobe,()=>{line(mps(AG.ped),W*0.014);line(mps(AG.vlobe),W*0.02);line(mps(AG.hlobe),W*0.02)});
+    const k=side>0?1:0.1,mp=p=>side>0?p:[1-p[0],p[1]];
+    const fillS=(pts,col,a)=>glow(col,a,()=>{shape(ctx,pts,W,side);ctx.fill()});
+    const edgeS=(pts,col,a)=>glow(col,a,()=>{ctx.lineWidth=edgeW;shape(ctx,pts,W,side);ctx.stroke()});
+    for(const n of['medulla','lobula','lplate']){fillS(NP[n],ATC.optic,0.3*k*lvl.optic);edgeS(NP[n],ATC.optic,0.9*k*lvl.optic)}
+    edgeS(NP.lamina,ATC.optic,0.5*k*lvl.optic);
+    fillS(NP.ammc,ATC.ammc,0.85*k*lvl.ammc);
+    fillS(NP.calyx,ATC.calyx,0.5*k*lvl.calyx);edgeS(NP.calyx,ATC.calyx,k*lvl.calyx);
+    glow(ATC.lobe,0.9*k*lvl.lobe,()=>drawMB(ctx,W,side));
     const danCol=S.dopa>=0?ATC.dan:'#FF4F6A';
-    glow(danCol,(0.35+0.65*lvl.dan)*k,()=>{for(const c of[AG.pam,AG.ppl1]){const p=mp(c);for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(X(p[0]+Math.cos(i*1.3)*0.012),X(p[1]+Math.sin(i*1.7)*0.01),X(0.006),0,7);ctx.fill()}}});
-    glow(ATC.dn,0.85*k*lvl.dn,()=>line(mps(AG.pOut),W*0.006));
+    glow(danCol,(0.35+0.65*lvl.dan)*k,()=>{for(const c of[AG.pam,AG.ppl1]){const p=mp(c);for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(X(p[0]+Math.cos(i*1.3)*0.011),X(p[1]+Math.sin(i*1.7)*0.009),X(0.0055),0,7);ctx.fill()}}});
+    glow(ATC.dn,0.85*k*lvl.dn,()=>tube(ctx,AG.pOut,W,side,0.006));
   }
-  // Signalpulse entlang der Bahnen (nur rechte Hälfte)
+  // signal pulses along the routes (right half only)
   ctx.save();ctx.globalCompositeOperation='lighter';
   const pulse=(pts,t0,dur,col)=>{const f=(sinceShot-t0)/dur;if(f<0||f>1)return;for(let j=0;j<4;j++){const ff=f-j*0.06;if(ff<0)continue;const p=polyAt(pts,ff);
     ctx.globalAlpha=1-j*0.22;ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=W*0.02;ctx.beginPath();ctx.arc(X(p[0]),X(p[1]),X(0.007)*(1-j*0.15),0,7);ctx.fill()}};
@@ -742,14 +804,16 @@ function drawAtlas(now,cv,AT,mini){
   const dp=(sinceRes)/450;if(dp>=0&&dp<=1){const col=S.dopa>=0?ATC.dan:'#FF4F6A';for(const pts of[AG.pPAM,AG.pPPL]){const p=polyAt(pts,dp);ctx.globalAlpha=1;ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=W*0.03;ctx.beginPath();ctx.arc(X(p[0]),X(p[1]),X(0.009),0,7);ctx.fill()}}
   ctx.restore();
   if(mini){ctx.restore();drawMiniCaption(ctx,W,H,now);return}
-  // Beschriftung
+  // labels
+  ctx.shadowColor='rgba(10,12,34,0.95)';ctx.shadowBlur=4;
   const lab=(t,x,y,col,al)=>{ctx.textAlign=al||'left';ctx.fillStyle=col;ctx.fillText(t,X(x),X(y))};
   const hi='rgba(235,238,255,0.92)',lo='rgba(160,165,205,0.75)';
-  lab('Optic lobe',0.86,0.62,hi,'center');lab('Distance',0.86,0.62+fs/W*1.15,ATC.optic,'center');
-  lab('Calyx',0.72,0.12,hi);lab('Lobes',0.575,0.075,hi,'right');lab('PPL1',0.655,0.07,ATC.dan);
-  lab('PAM',0.5,0.37,ATC.dan,'right');lab('AMMC · Wind',0.67,0.5,hi);
-  lab(W<520?'→ legs':'→ nerve cord, legs',0.53,0.645,ATC.dn);
-  if(W>=520){lab('Central complex',0.5,0.16,lo,'center');lab('Lat. horn',0.28,0.19,lo,'center');lab('Antennal lobe',0.40,0.53,lo,'center');lab('SEZ',0.5,0.6,lo,'center');
+  lab('Optic lobe',0.86,0.605,hi,'center');lab('Distance',0.86,0.605+fs/W*1.15,ATC.optic,'center');
+  lab('Calyx',0.697,0.155,hi);lab('Lobes',0.574,0.14,hi,'right');lab('PPL1',0.64,0.075,ATC.dan);
+  lab('PAM',0.535,0.372,ATC.dan,'right');lab('AMMC · Wind',0.67,0.5,hi);
+  lab(W<520?'→ legs':'→ nerve cord, legs',0.545,0.645,ATC.dn);
+  if(W>=520){lab('Central complex',0.5,0.08,lo,'center');lab('Lat. horn',0.27,0.17,lo,'center');lab('Antennal lobe',0.39,0.45,lo,'right');lab('SEZ',0.5,0.555,lo,'center');
+  lab('Lamina',0.06,0.605,lo,'center');lab('Medulla',0.138,0.33,lo,'center');lab('Lobula',0.211,0.485,lo,'center');
   lab('Left half: not needed by the model',0.02,0.03,lo);lab('2,000 Kenyon cells ≈ one mushroom body',0.98,0.03,lo,'right')}
   ctx.restore();
 }
